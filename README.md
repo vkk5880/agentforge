@@ -82,6 +82,10 @@ python scripts/verify_m5.py           # final gate, runs verify_m1.py to verify_
 
 `scripts/verify_m5.py` stops at the first failing stage. It checks dependency pins, module boundaries and zero production mocks, lint and types, the `.kiro/` suite, the UI build, `tests/baseline/` checksums, the compose file and the demo mission, then prints a 15-point Kiroween readiness scorecard. Use `--skip-prior` to run only the M5 stages and `--skip-docker-daemon-check` when no container runtime is available.
 
+The full suite (ruff, `mypy --strict .`, pytest, `scripts/verify_m1.py` to `verify_m5.py`, UI typecheck, Vitest and build, `docker compose config` and `docker compose build`) runs in GitHub Actions only on manual dispatch: `.github/workflows/full-suite.yml`.
+
+The full suite (ruff, `mypy --strict .`, pytest, `scripts/verify_m1.py` to `verify_m5.py`, UI typecheck, Vitest and build, `docker compose config` and `docker compose build`) runs in GitHub Actions only on manual dispatch: `.github/workflows/full-suite.yml`.
+
 All Python dependencies use `==` pins. All `ui/package.json` dependencies use exact `X.Y.Z` versions.
 
 ## The under-3-minute demo
