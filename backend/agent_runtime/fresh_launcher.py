@@ -45,6 +45,10 @@ class FreshAgentLauncher:
         self._validator = validator or OutputValidator()
         self._retired: set[str] = set()
 
+    @property
+    def gateway(self) -> KiroGatewayClientProtocol:
+        return self._gateway
+
     def load_manifest(self, role: str) -> RoleManifest:
         if not _ROLE_PATTERN.fullmatch(role):
             raise SessionIsolationViolationError(f"invalid agent role: {role!r}")
