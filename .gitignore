@@ -1,0 +1,41 @@
+# Runtime Storage (Local SQLite / Mission Artifacts / Logs)
+data/*
+data/*.db*
+data/missions/*
+data/artifacts/*
+data/logs/*
+data/worktrees/*
+!data/.gitkeep
+**/data/*.db
+**/data/*.db-wal
+**/data/*.db-shm
+
+# Python & Node Dependencies / Build Artifacts
+__pycache__/
+*.py[cod]
+*$py.class
+.venv/
+venv/
+.pytest_cache/
+.hypothesis/
+.ruff_cache/
+.mypy_cache/
+*.egg-info/
+node_modules/
+dist/
+build/
+out/
+*.tsbuildinfo
+test-results/
+playwright-report/
+*.log
+
+# Ephemeral Orchestration, Spikes & Worktrees
+spikes/
+scratch/
+.worktrees/
+
+# Environment Files
+.env*.local
+.env
+!.env.example
