@@ -17,7 +17,7 @@ Consult this file before creating any file, module, package or directory. The la
 - `/data/`: runtime storage only. Contents are gitignored; `.gitkeep` is tracked.
 
 ## Non-negotiable boundaries
-1. `/backend/agent_runtime/` owns every Kiro Crew invocation. No other module spawns an agent session.
+1. `/backend/agent_runtime/` owns every Kiro Crew invocation (token exchange, `POST /api/spawn`, poll, `DELETE /api/spawn/{id}`; never `/continue`). No other module spawns an agent session.
 2. Every run goes through `ContextFirewall` and `FreshAgentLauncher` with `include_memory=False`, `include_lessons=False`, `include_project=False`, `keep=False`. Never use `spawn_continue` across assignments.
 3. `/backend/knowledge_hub/` and `/backend/permissions/` own access control. Every note read or write validates a scoped backend capability grant.
 4. `/backend/monitoring/mission_guardian.py` is read/report-only. It may inspect state and open issues through `/backend/issue_hub/`. It never mutates the charter, notes, plans or code.

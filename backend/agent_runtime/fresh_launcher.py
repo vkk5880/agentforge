@@ -13,20 +13,65 @@ from backend.agent_runtime.kiro_bridge import (
     SessionIsolationViolationError,
 )
 from backend.agent_runtime.output_validator import OutputValidator
+from backend.agent_runtime.role_policy import (
+    ALLOW_SESSION_CONTINUATION,
+    EXECUTION_MODE,
+    ROLES,
+    context_policy,
+)
 from backend.contracts import AgentExecutionResult, AgentTaskPacket, SpawnRunFlags
 
 _ROLE_PATTERN = re.compile(r"^[a-z][a-z0-9-]*$")
 
 
+class AgentFile(BaseModel):
+    """The real Kiro Crew agent file format. Unknown keys are refused."""
+
+    model_config = ConfigDict(extra="forbid", frozen=True)
+
+    name: str
+    model: str = Field(min_length=1)
+    description: str = Field(min_length=1)
+    prompt: str = Field(min_length=1)
+    tools: list[str]
+
+
 class RoleManifest(BaseModel):
-    model_config = ConfigDict(extra="forbid", frozen=True, populate_by_name=True)
+    """An agent file joined with the backend-owned role policy."""
+
+    model_config = ConfigDict(extra="forbid", frozen=True)
 
     role: str
-    display_name: str = Field(alias="displayName")
-    execution_mode: Literal["one_shot_fresh"] = Field(alias="executionMode")
-    system_instructions: str = Field(alias="systemInstructions", min_length=1)
-    context_policy: SpawnRunFlags = Field(alias="contextPolicy")
-    allow_session_continuation: Literal[False] = Field(alias="allowSessionContinuation")
+    display_name: str
+    execution_mode: Literal["one_shot_fresh"]
+    system_instructions: str = Field(min_length=1)
+    context_policy: SpawnRunFlags
+    allow_session_continuation: Literal[False]
+
+
+def load_role_manifest(agents_dir: Path, role: str) -> RoleManifest:
+    """Load agents/<role>.json and apply the backend role policy to it."""
+    if not _ROLE_PATTERN.fullmatch(role):
+        raise SessionIsolationViolationError(f"invalid agent role: {role!r}")
+    if role not in ROLES:
+        raise FileNotFoundError(f"no role policy registered for {role!r}")
+    path = agents_dir / f"{role}.json"
+    if not path.is_file():
+        raise FileNotFoundError(f"no role manifest registered for {role!r}")
+    try:
+        agent = AgentFile.model_validate_json(path.read_text(encoding="utf-8"))
+    except ValidationError as exc:
+        raise SessionIsolationViolationError(f"invalid manifest for {role!r}: {exc}") from exc
+    if agent.name != role:
+        raise SessionIsolationViolationError(f"manifest role mismatch for {role!r}")
+    return RoleManifest(
+        role=agent.name,
+        display_name=agent.description,
+        execution_mode=EXECUTION_MODE,
+        system_instructions=agent.prompt,
+        context_policy=context_policy(),
+        allow_session_continuation=ALLOW_SESSION_CONTINUATION,
+    )
 
 
 class FreshAgentLauncher:
@@ -50,18 +95,7 @@ class FreshAgentLauncher:
         return self._gateway
 
     def load_manifest(self, role: str) -> RoleManifest:
-        if not _ROLE_PATTERN.fullmatch(role):
-            raise SessionIsolationViolationError(f"invalid agent role: {role!r}")
-        path = self._agents_dir / f"{role}.json"
-        if not path.is_file():
-            raise FileNotFoundError(f"no role manifest registered for {role!r}")
-        try:
-            manifest = RoleManifest.model_validate_json(path.read_text(encoding="utf-8"))
-        except ValidationError as exc:
-            raise SessionIsolationViolationError(f"invalid manifest for {role!r}: {exc}") from exc
-        if manifest.role != role:
-            raise SessionIsolationViolationError(f"manifest role mismatch for {role!r}")
-        return manifest
+        return load_role_manifest(self._agents_dir, role)
 
     async def launch_fresh_agent(
         self, packet: AgentTaskPacket, output_model: type[BaseModel] | None = None

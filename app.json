@@ -1,17 +1,66 @@
 {
-  "name": "AgentForge",
-  "slug": "agentforge",
+  "name": "agentforge",
   "version": "0.1.0",
+  "displayName": "AgentForge",
   "description": "Stateless mission control over disposable fresh-session Kiro Crew agents.",
+  "author": "AgentForge contributors",
   "license": "MIT",
-  "agentsDir": "agents",
+  "tags": [
+    "mission-control",
+    "agents",
+    "orchestration"
+  ],
+  "agents": [
+    "agents/ai-scheduler.json",
+    "agents/architect.json",
+    "agents/challenger.json",
+    "agents/clarifier.json",
+    "agents/final-verifier.json",
+    "agents/group-handler.json",
+    "agents/implementation-planner.json",
+    "agents/implementer.json",
+    "agents/integration-qa.json",
+    "agents/master.json",
+    "agents/mission-guardian.json",
+    "agents/permission-agent.json",
+    "agents/qa-agent.json",
+    "agents/research-fixer.json",
+    "agents/research-integrator.json",
+    "agents/research-splitter.json",
+    "agents/research-verifier.json",
+    "agents/researcher.json",
+    "agents/security-agent.json",
+    "agents/split-verifier.json",
+    "agents/task-splitter.json",
+    "agents/verifier.json"
+  ],
   "backend": {
-    "entrypoint": "backend.main:app",
-    "apiPrefix": "/api/v1",
-    "healthPath": "/api/v1/health"
+    "entryPoint": "backend.serve",
+    "type": "python",
+    "port": "auto",
+    "healthCheck": "/api/v1/health",
+    "routes": "/api/apps/agentforge"
   },
   "ui": {
-    "mountPath": "/",
-    "directory": "ui"
+    "entry": "dist/index.mjs",
+    "pages": [
+      {
+        "route": "/apps/agentforge",
+        "label": "AgentForge",
+        "icon": "Shield"
+      }
+    ],
+    "sidebar": {
+      "section": "Apps",
+      "order": 10
+    }
+  },
+  "permissions": {
+    "api": [
+      "/api/spawn",
+      "/api/models",
+      "/api/agents/catalog"
+    ],
+    "spawn": true
   }
 }

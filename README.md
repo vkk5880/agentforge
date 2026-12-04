@@ -40,7 +40,7 @@ Mission Control UI (React, TypeScript, Vite, Tailwind)   MCP clients (Kiro IDE)
 ```
 
 - `backend/` is Python 3.11 with FastAPI and Pydantic v2. SQLite and PostgreSQL share one SQLAlchemy schema.
-- `agents/` holds one role manifest per disposable agent. All of them are one-shot and fresh.
+- `agents/` holds one Kiro Crew agent file (`name`, `model`, `description`, `prompt`, `tools`) per disposable agent. The backend-owned `backend/agent_runtime/role_policy.py` makes every role one-shot and fresh.
 - `mcp_server/` exposes `list_missions`, `start_mission`, `get_mission_trace` and `list_open_issues`. Each tool calls the same backend services and access checks as the REST API.
 - `ui/` is the Mission Control dashboard with seven views: Mission Control, Agent Workforce, Task Explorer, Knowledge Hub, Issues and Permissions, Verification and Replay, and Guardian and Logs.
 - `tests/fixtures/` is the only place for fakes, recorded runs and demo data. Production folders hold none.
@@ -53,7 +53,13 @@ One command starts the backend on port 8000 and the dashboard on port 5173:
 docker compose up
 ```
 
-The stack reads the defaults listed in `.env.example`. Copy that file to `.env` to override them. The Kiro Crew gateway is expected at `AGENTFORGE_KIRO_GATEWAY_URL` (default `http://host.docker.internal:8787`). Add `--profile postgres` to start PostgreSQL as well.
+The stack reads the defaults listed in `.env.example`. Copy that file to `.env` to override them. The Kiro Crew gateway is expected at `AGENTFORGE_KIRO_GATEWAY_URL` (default `http://host.docker.internal:5476`). Add `--profile postgres` to start PostgreSQL as well.
+
+### Kiro Crew connection
+
+AgentForge talks to a real Kiro Crew gateway. Kiro Crew starts the backend (`python -m backend.serve`) and provides `PORT`, `KIROCREW_APP_NAME`, `KIROCREW_PROXY_SECRET`, `KIROCREW_GATEWAY_ORIGIN` and `KIROCREW_GATEWAY_ORIGIN_PROOF`. The backend exchanges the secret for an app token (`POST /api/apps/{name}/token`), sends it as the `mc_token_<port>` cookie, and refreshes it before expiry and after a 401 or 403. When origin and proof are both present, the proof is checked as HMAC-SHA256 of the origin keyed by the secret before the secret is sent.
+
+Each agent run is `POST /api/spawn` with `include_memory`, `include_lessons`, `include_project` and `keep` all `false` and `silent` true, a bounded `GET /api/spawn/{id}?wait_secs=N` poll, and `DELETE /api/spawn/{id}` afterwards. The earlier "terminate session" step maps to that DELETE. `POST /api/spawn/{id}/continue` is never used. `POST /api/spawn/{id}/release` is not needed because `keep` is never true. Spawned agent names use the `<app>--<role>` form, which the Kiro Crew docs do not confirm for the `agent` field. Outside Kiro Crew, set `KIROCREW_PROXY_SECRET` yourself; it is held as a secret value and never logged or returned by any API.
 
 Run it locally without containers (Python 3.11 and Node 22.12 or newer):
 

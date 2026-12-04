@@ -5,7 +5,7 @@ from functools import lru_cache
 from pathlib import Path
 from typing import Literal
 
-from pydantic import Field, field_validator
+from pydantic import AliasChoices, Field, SecretStr, field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 PROJECT_ROOT = Path(__file__).resolve().parents[1]
@@ -13,12 +13,34 @@ _ASYNC_PREFIXES = ("sqlite+aiosqlite://", "postgresql+asyncpg://")
 
 
 class Settings(BaseSettings):
-    model_config = SettingsConfigDict(env_prefix="AGENTFORGE_", extra="ignore")
+    model_config = SettingsConfigDict(
+        env_prefix="AGENTFORGE_", extra="ignore", populate_by_name=True
+    )
 
     app_name: str = "AgentForge"
     app_env: Literal["development", "test", "production"] = "development"
     database_url: str = "sqlite+aiosqlite:///./data/agentforge.db"
-    kiro_gateway_url: str = "http://localhost:8787"
+    kiro_gateway_url: str = "http://localhost:5476"
+    kiro_gateway_origin: str | None = Field(
+        default=None,
+        validation_alias=AliasChoices("KIROCREW_GATEWAY_ORIGIN", "AGENTFORGE_KIRO_GATEWAY_ORIGIN"),
+    )
+    kiro_gateway_origin_proof: str | None = Field(
+        default=None,
+        validation_alias=AliasChoices(
+            "KIROCREW_GATEWAY_ORIGIN_PROOF", "AGENTFORGE_KIRO_GATEWAY_ORIGIN_PROOF"
+        ),
+    )
+    kiro_app_name: str = Field(
+        default="agentforge",
+        validation_alias=AliasChoices("AGENTFORGE_KIRO_APP_NAME", "KIROCREW_APP_NAME"),
+    )
+    kiro_proxy_secret: SecretStr | None = Field(
+        default=None,
+        validation_alias=AliasChoices("KIROCREW_PROXY_SECRET", "AGENTFORGE_KIRO_PROXY_SECRET"),
+    )
+    kiro_model: str | None = None
+    kiro_max_turns: int | None = Field(default=None, ge=1)
     kiro_gateway_timeout_seconds: float = Field(default=120.0, gt=0)
     agents_dir: Path = PROJECT_ROOT / "agents"
     data_dir: Path = PROJECT_ROOT / "data"
@@ -31,6 +53,11 @@ class Settings(BaseSettings):
     prompt_usd_per_1k: Decimal = Field(default=Decimal("0.003"), ge=0)
     completion_usd_per_1k: Decimal = Field(default=Decimal("0.015"), ge=0)
     replay_fixture_path: Path | None = None
+
+    @property
+    def effective_gateway_url(self) -> str:
+        """The gateway origin Kiro Crew injected, else the configured gateway URL."""
+        return self.kiro_gateway_origin or self.kiro_gateway_url
 
     @field_validator("database_url")
     @classmethod

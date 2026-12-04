@@ -39,9 +39,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         engine = create_db_engine(resolved.database_url)
         await init_db(engine)
         configure_session_factory(create_session_factory(engine))
-        gateway = HttpKiroGatewayClient(
-            resolved.kiro_gateway_url, resolved.kiro_gateway_timeout_seconds
-        )
+        gateway = HttpKiroGatewayClient.from_settings(resolved)
         app.state.gateway_client = gateway
         try:
             yield
