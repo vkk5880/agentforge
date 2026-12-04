@@ -11,3 +11,6 @@ __pycache__/
 data/*
 !data/.gitkeep
 .coverage
+ui/dist/
+ui/node_modules/
+*.tsbuildinfo
