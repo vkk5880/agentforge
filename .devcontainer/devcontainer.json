@@ -1,0 +1,19 @@
+{
+  "name": "AgentForge live",
+  "image": "mcr.microsoft.com/devcontainers/python:3.3.4-3.11-bookworm",
+  "features": {
+    "ghcr.io/devcontainers/features/node:2.1.2": {
+      "version": "22.23.4"
+    }
+  },
+  "forwardPorts": [5476, 8000, 5173],
+  "portsAttributes": {
+    "5476": { "label": "Kiro Crew dashboard and gateway", "onAutoForward": "notify" },
+    "8000": { "label": "AgentForge API", "onAutoForward": "silent" },
+    "5173": { "label": "AgentForge UI", "onAutoForward": "openBrowser" }
+  },
+  "postCreateCommand": "bash .devcontainer/post-create.sh",
+  "remoteEnv": {
+    "AGENTFORGE_KIRO_GATEWAY_URL": "http://localhost:5476"
+  }
+}
