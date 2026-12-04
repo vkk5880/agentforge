@@ -12,7 +12,6 @@ from pathlib import Path
 from typing import Any
 
 from pydantic import BaseModel, ConfigDict, Field
-from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from backend.agent_runtime import OutputValidator
@@ -301,12 +300,11 @@ class ReplayEngine:
 
     async def _new_mission(self, fixture: RecordedRunFixture) -> str:
         prefix = f"replay-{fixture.fixture_id}"
-        count = await self._session.scalar(
-            select(func.count())
-            .select_from(MissionRow)
-            .where(MissionRow.mission_id.like(f"{prefix}%"))
-        )
-        mission_id = prefix if not count else f"{prefix}-{int(count) + 1}"
+        mission_id = prefix
+        suffix = 1
+        while await self._session.get(MissionRow, mission_id) is not None:
+            suffix += 1
+            mission_id = f"{prefix}-{suffix}"
         self._session.add(
             MissionRow(
                 mission_id=mission_id,
