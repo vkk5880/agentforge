@@ -198,16 +198,16 @@ describe("subscribeMissionStream", () => {
 });
 
 describe("Layout", () => {
-  it("shows all 7 sections, marks the active one and invokes navigation", () => {
+  it("shows all 8 sections, marks the active one and invokes navigation", () => {
     const onNavigate = vi.fn();
     render(
       <Layout activeRoute="tasks" missionId={null} connectionState="connected" onNavigate={onNavigate}>
         <p>body</p>
       </Layout>,
     );
-    expect(NAV_ITEMS).toHaveLength(7);
+    expect(NAV_ITEMS).toHaveLength(8);
     const nav = screen.getByRole("navigation");
-    expect(nav.querySelectorAll("button")).toHaveLength(7);
+    expect(nav.querySelectorAll("button")).toHaveLength(8);
     expect(screen.getByRole("button", { name: "Task Explorer" })).toHaveAttribute(
       "aria-current",
       "page",

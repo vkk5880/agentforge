@@ -42,7 +42,7 @@ Mission Control UI (React, TypeScript, Vite, Tailwind)   MCP clients (Kiro IDE)
 - `backend/` is Python 3.11 with FastAPI and Pydantic v2. SQLite and PostgreSQL share one SQLAlchemy schema.
 - `agents/` holds one Kiro Crew agent file (`name`, `model`, `description`, `prompt`, `tools`) per disposable agent. The backend-owned `backend/agent_runtime/role_policy.py` makes every role one-shot and fresh.
 - `mcp_server/` exposes `list_missions`, `start_mission`, `get_mission_trace` and `list_open_issues`. Each tool calls the same backend services and access checks as the REST API.
-- `ui/` is the Mission Control dashboard with seven views: Mission Control, Agent Workforce, Task Explorer, Knowledge Hub, Issues and Permissions, Verification and Replay, and Guardian and Logs.
+- `ui/` is the Mission Control dashboard with eight views: Mission Control, Agent Workforce, Task Explorer, Knowledge Hub, Issues and Permissions, Verification and Replay, Guardian and Logs, and Agent Network.
 - `tests/fixtures/` is the only place for fakes, recorded runs and demo data. Production folders hold none.
 
 ## Quick start

@@ -6,7 +6,7 @@ Milestone: M4/M5.
 
 - `/backend/verification/`: 5-level QA, worktree runner, baseline guard. `/backend/monitoring/`: Guardian, passport, cost tracker, replay, SSE.
 - `/mcp_server/server.py` tools: `list_missions`, `start_mission`, `get_mission_trace`, `list_open_issues`.
-- `/ui/`: React, TypeScript, Vite, Tailwind with 7 views (MissionControl, Workforce, TaskExplorer, KnowledgeHub, IssueAndPermissionCenter, VerificationAndReplay, GuardianAndLogs). Demo fixtures only in `/tests/fixtures/`.
+- `/ui/`: React, TypeScript, Vite, Tailwind with 8 views (MissionControl, Workforce, TaskExplorer, KnowledgeHub, IssueAndPermissionCenter, VerificationAndReplay, GuardianAndLogs, AgentNetwork). Demo fixtures only in `/tests/fixtures/`.
 - `/docker-compose.yml` runs backend, UI and database.
 
 ## Constraints

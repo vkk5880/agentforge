@@ -9,7 +9,8 @@ export type NavSectionId =
   | "hub"
   | "governance"
   | "verification"
-  | "guardian";
+  | "guardian"
+  | "network";
 
 export type ConnectionState = "connected" | "reconnecting" | "offline";
 
@@ -21,6 +22,7 @@ export const NAV_ITEMS: { id: NavSectionId; label: string; path: string }[] = [
   { id: "governance", label: "Issues & Permissions", path: "/governance" },
   { id: "verification", label: "Verification & Replay", path: "/verification" },
   { id: "guardian", label: "Guardian & Logs", path: "/guardian" },
+  { id: "network", label: "Agent Network", path: "/network" },
 ];
 
 const BADGE: Record<ConnectionState, { label: string; tone: string }> = {
