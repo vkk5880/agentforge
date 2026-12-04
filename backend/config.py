@@ -21,6 +21,9 @@ class Settings(BaseSettings):
     kiro_gateway_timeout_seconds: float = Field(default=120.0, gt=0)
     agents_dir: Path = PROJECT_ROOT / "agents"
     data_dir: Path = PROJECT_ROOT / "data"
+    repo_root: Path = PROJECT_ROOT
+    worktree_root: Path = PROJECT_ROOT / "data" / "worktrees"
+    candidate_worktree: Path | None = None
     max_clarification_rounds: int = Field(default=3, ge=1)
 
     @field_validator("database_url")
@@ -32,7 +35,7 @@ class Settings(BaseSettings):
             )
         return value
 
-    @field_validator("agents_dir", "data_dir")
+    @field_validator("agents_dir", "data_dir", "repo_root", "worktree_root")
     @classmethod
     def _resolve_path(cls, value: Path) -> Path:
         return value if value.is_absolute() else (PROJECT_ROOT / value).resolve()

@@ -1,0 +1,79 @@
+"""Test-only seeding helpers and scripted payloads for the M4 architect and execution tests."""
+
+import json
+from typing import Any
+
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from backend.architect import ArchitectAuthorityService
+from backend.contracts.architecture import ArchitectureLockRecord
+from backend.knowledge_hub import HubArtifactWrite, KnowledgeHubRepository
+from backend.research_engine.integrator import DECISIONS_PATH, PACKAGE_PATH
+from tests.fixtures.research_seed import seed_charter
+from tests.fixtures.scripted_launcher import ScriptedLauncher, mode_of
+
+MID = "mission-1"
+MODULES = ("catalog", "payments")
+
+
+def spec_payload(
+    modules: tuple[str, ...] = MODULES, summary: str = "Layered shop"
+) -> dict[str, Any]:
+    return {
+        "summary": summary,
+        "modules": [
+            {
+                "name": name,
+                "responsibility": f"Owns the {name} capability",
+                "owned_paths": [f"backend/{name}"],
+                "depends_on": [],
+                "public_interfaces": [f"{name}.api"],
+            }
+            for name in modules
+        ],
+        "contract_edges": [],
+        "data_flow": "requests flow through the api into each module",
+        "db_schema": "one table per module",
+        "dependencies": ["fastapi"],
+        "security_notes": "validate all input",
+    }
+
+
+def architect_handler(
+    modules: tuple[str, ...] = MODULES, verdict: dict[str, Any] | None = None
+) -> Any:
+    def handle(packet: Any) -> dict[str, Any]:
+        mode = mode_of(packet)
+        if mode == "architecture-design":
+            return spec_payload(modules)
+        if mode in {"architecture-review", "architecture-change-review"}:
+            return verdict or {"verdict": "PASS", "defects": [], "notes": "consistent"}
+        raise AssertionError(f"unexpected mode {mode!r}")
+
+    return handle
+
+
+async def seed_research(session: AsyncSession, mission_id: str = MID) -> None:
+    await seed_charter(session, mission_id)
+    hub = KnowledgeHubRepository(session)
+    for path, body in (
+        (PACKAGE_PATH, {"package_version": 1, "finalized_point_ids": ["p1"]}),
+        (DECISIONS_PATH, {"technical_decisions": "use fastapi", "unresolved_limitations": []}),
+    ):
+        await hub.write_artifact(
+            mission_id,
+            "ACCESS_CONTROL_DECISIONS",
+            path,
+            HubArtifactWrite(content=json.dumps(body)),
+            "master-seed",
+            "MASTER",
+        )
+    await session.flush()
+
+
+async def lock_v1(
+    session: AsyncSession, launcher: ScriptedLauncher, mission_id: str = MID
+) -> ArchitectureLockRecord:
+    return await ArchitectAuthorityService(session, launcher).create_and_lock_initial_architecture(
+        mission_id, "charter-1", "package-1", "master-run-1"
+    )

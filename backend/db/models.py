@@ -101,3 +101,22 @@ class AgentRunAuditRow(Base):
     spawn_flags_json: Mapped[dict[str, Any]] = mapped_column(JSON)
     session_terminated: Mapped[bool] = mapped_column(Boolean)
     created_at: Mapped[datetime] = mapped_column(UTCDateTime, default=utcnow)
+
+
+class MissionTaskRow(Base):
+    """One atomic implementation task of a verified DAG, bound to an architecture version."""
+
+    __tablename__ = "mission_tasks"
+    __table_args__ = (UniqueConstraint("mission_id", "dag_id", "task_id", name="uq_mission_task"),)
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    mission_id: Mapped[str] = mapped_column(String(64), index=True)
+    dag_id: Mapped[str] = mapped_column(String(64), index=True)
+    task_id: Mapped[str] = mapped_column(String(128))
+    group_id: Mapped[str] = mapped_column(String(128))
+    module: Mapped[str] = mapped_column(String(128))
+    arch_version: Mapped[int] = mapped_column(Integer)
+    status: Mapped[str] = mapped_column(String(24), default="PENDING")
+    node_json: Mapped[dict[str, Any]] = mapped_column(JSON)
+    created_at: Mapped[datetime] = mapped_column(UTCDateTime, default=utcnow)
+    updated_at: Mapped[datetime] = mapped_column(UTCDateTime, default=utcnow, onupdate=utcnow)
