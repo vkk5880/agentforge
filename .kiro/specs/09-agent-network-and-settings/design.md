@@ -1,0 +1,30 @@
+# Design: Agent Network and Settings
+
+Milestone: live Kiro Crew integration.
+
+## Approach
+
+- `/backend/contracts/graph.py` and `/backend/contracts/settings.py` hold the strict response and request models. Edges form a discriminated union on `kind`.
+- `/backend/monitoring/network_graph.py` assembles the graph from `agent_run_audits`, `agent_passports`, `hub_access_audit`, `hub_permission_decisions`, `hub_permission_requests`, `hub_permission_resolutions` and Guardian issues. `version` counts the source rows, so it only grows.
+- `spawned_by`: a permission-agent run points at the run that filed the request. Other audited runs point at the latest earlier Master run, else the mission node. Audit rows hold no parent field, so this follows recorded order and roles.
+- Run status maps from audit and passport status: `COMPLETED` is done, `FAILED` is failed, `NEEDS_INPUT` is blocked. A run seen only through hub access is running.
+- `hub_access_audit` is written by `enforce_hub_access` for allowed and refused calls. Refused calls are committed before the 403.
+- `/backend/settings_engine/`: `service.py` (versioned role settings, optimistic lock), `provider.py` and `reader.py` (effective settings with config defaults, per-role spend), `acl.py` (role grants), `audit.py`. Tables: `role_settings`, `role_setting_versions`, `settings_audit`, `hub_role_zone_grants`.
+- `FreshAgentLauncher` reads effective settings before each spawn: model and timeout go into the spawn request, and the budget ceiling is checked against the role's passport spend in the mission. `ImplementationPlannerLoop` uses `max_retries` and `ResearchVerifierService` uses `max_challenge_rounds` when the caller passes none.
+- `CapabilityACLEngine` checks role grants after the fixed role rules and before task grants. Only branch zones match, protected paths never match and Guardian writes never match.
+- The principal check lives in `get_principal` in `/backend/api/common.py`: `X-Agent-Role: MASTER` with `X-Agent-Id`, or `X-Principal: human-owner`. Any other role header is refused.
+- `/backend/permissions/human_resolution.py` settles a non-approved decision: APPROVE re-runs the policy ceiling and mints a task-scoped grant, ALTERNATIVE needs an existing summary note, DENY confirms. One resolution per decision.
+- Events: `MissionEventBroadcaster.publish_to_active_missions` sends settings and grant changes to every mission with a stream. Services without a request use `publish_session_event`, which reads the broadcaster the API attached to the session.
+
+## Endpoints
+
+- `GET /api/v1/missions/{id}/graph`, `GET /api/v1/missions/{id}/tasks/graph`, `POST /api/v1/missions/{id}/graph/gates/{stage}/enforce`.
+- `GET /api/v1/settings/roles`, `GET|PUT /api/v1/settings/roles/{role}`, `GET /api/v1/settings/roles/{role}/history`, `GET /api/v1/settings/models`, `GET /api/v1/settings/agents/catalog`, `GET /api/v1/settings/audit`.
+- `GET|POST /api/v1/settings/acl/grants`, `DELETE /api/v1/settings/acl/grants/{id}`.
+- `POST /api/v1/permissions/{id}/decisions/{decision_id}/resolve`.
+
+## Constraints
+
+- No mocks or demo data in production folders. Fakes live in `/tests/fixtures/`.
+- Models come from the live gateway list; the UI never hardcodes them.
+- Identity headers follow the existing trust model of the API. Real deployments sit behind the Kiro Crew gateway.

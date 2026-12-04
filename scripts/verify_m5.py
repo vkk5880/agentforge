@@ -68,6 +68,7 @@ SPECS = (
     "06-architecture-and-planning",
     "07-execution-intelligence",
     "08-integration-and-quality",
+    "09-agent-network-and-settings",
 )
 STEERING = ("product.md", "architecture.md", "security-rules.md")
 DEV_AGENTS = ("architect.md", "backend-engineer.md", "qa-security.md")

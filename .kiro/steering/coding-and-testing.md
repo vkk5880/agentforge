@@ -10,6 +10,7 @@ inclusion: always
 - Paths in specs and docs are repo-relative and start with `/` (for example `/backend/`). Never use `file:///` URIs or home-directory paths.
 - Keep specs concise and algorithmic. No 50 to 200 line code dumps in `.kiro/specs/`.
 - Work only on the active spec and task slice. No speculative helpers, extra abstraction layers or unneeded libraries.
+- API integration tests use `/tests/fixtures/network_app.py`: the real app and launcher over the gateway emulation in `/tests/fixtures/fake_kiro_crew.py`. Graph tests create rows only through the real endpoints and services.
 
 ## TDD workflow
 1. Red: write a failing test first.

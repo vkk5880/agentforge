@@ -16,6 +16,11 @@ inclusion: always
 9. Never trust an agent's self-declared claim that an action was approved.
 10. Protect `/tests/baseline/` and `.env` from unauthorized writes.
 
+## Settings and grants
+- Settings, ACL grants and permission resolutions need the Master or the human owner (`get_principal`). The Mission Guardian and every other role get 403.
+- The Mission Guardian never receives a write grant. Grants never cover the charter, access decisions, `/tests/baseline/` or secret-like paths.
+- Every settings, grant and resolution change writes a `settings_audit` row.
+
 ## Protected paths
 - `/tests/baseline/`: never delete, overwrite or weaken without an approved `TEST_CHANGE` issue.
 - `.env`: never read into output, commit, or modify. Only `/.env.example` is tracked.
