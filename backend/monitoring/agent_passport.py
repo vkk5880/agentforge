@@ -12,13 +12,13 @@ from sqlalchemy import JSON, Integer, String, event, select
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import Mapped, Session, mapped_column
 
-from backend.api.stream import MissionEventBroadcaster, SSEEventEnvelope
 from backend.db.models import Base, UTCDateTime, utcnow
 from backend.monitoring.cost_tracker import (
     BudgetExceededError,
     CostTracker,
     ModelRateCard,
 )
+from backend.monitoring.events import MissionEventBroadcaster, SSEEventEnvelope
 
 REDACTED = "[REDACTED]"
 _SECRET_PATTERNS = (

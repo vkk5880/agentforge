@@ -23,12 +23,13 @@ dependencies = [
   "pytest-cov==7.1.0",
   "coverage==7.18.0",
   "hypothesis==6.170.28",
+  "mcp==1.30.0",
   "ruff==0.17.6",
   "mypy==2.4.1",
 ]
 
 [tool.setuptools.packages.find]
-include = ["backend*"]
+include = ["backend*", "mcp_server*"]
 
 [tool.pytest.ini_options]
 asyncio_mode = "auto"

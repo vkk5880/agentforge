@@ -17,7 +17,6 @@ from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from backend.api.stream import MissionEventBroadcaster, SSEEventEnvelope
 from backend.contracts import AgentTaskPacket, UntrustedContentItem
 from backend.contracts.issues import IssueCreate, IssueRecord, IssueSeverity, IssueType
 from backend.contracts.permissions import HubZone
@@ -26,6 +25,7 @@ from backend.issue_hub import IssueHubRepository
 from backend.issue_hub.repository import IssueRow, IssueTransitionRow
 from backend.knowledge_hub.repository import HubArtifactRow
 from backend.mission_engine.controller import AgentLauncherProtocol
+from backend.monitoring.events import MissionEventBroadcaster, SSEEventEnvelope
 from backend.permissions.policy_enforcer import PermissionDecisionRow
 
 GuardianFindingType = Literal[

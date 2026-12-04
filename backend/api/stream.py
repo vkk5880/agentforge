@@ -2,92 +2,23 @@
 
 import asyncio
 import json
-from collections import deque
-from collections.abc import AsyncIterator, Awaitable, Callable, Iterator
-from contextlib import contextmanager
-from datetime import UTC, datetime
-from typing import Annotated, Any, Literal
-from uuid import uuid4
+from collections.abc import AsyncIterator, Awaitable, Callable
+from typing import Annotated
 
 from fastapi import APIRouter, Depends, HTTPException, Request, status
 from fastapi.responses import StreamingResponse
-from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy import select
 
 from backend.config import Settings
 from backend.db import get_session_factory
 from backend.db.models import MissionRow
-
-EventType = Literal[
-    "stage_changed",
-    "agent_started",
-    "agent_completed",
-    "issue_updated",
-    "permission_decided",
-    "guardian_alert",
-    "passport_recorded",
-    "heartbeat",
-]
-
-QUEUE_BOUND = 256
-HISTORY_BOUND = 512
-
-
-class SSEEventEnvelope(BaseModel):
-    model_config = ConfigDict(extra="forbid", frozen=True)
-
-    event_id: str = Field(default_factory=lambda: uuid4().hex)
-    mission_id: str
-    event_type: EventType
-    timestamp: datetime = Field(default_factory=lambda: datetime.now(UTC))
-    payload: dict[str, Any] = Field(default_factory=dict)
-
-
-class MissionEventBroadcaster:
-    """Per-mission fan-out with bounded subscriber queues and a bounded replay history."""
-
-    def __init__(self, queue_bound: int = QUEUE_BOUND, history_bound: int = HISTORY_BOUND) -> None:
-        self._queue_bound = queue_bound
-        self._subscribers: dict[str, set[asyncio.Queue[SSEEventEnvelope]]] = {}
-        self._history: dict[str, deque[SSEEventEnvelope]] = {}
-        self._history_bound = history_bound
-
-    def subscriber_count(self, mission_id: str) -> int:
-        return len(self._subscribers.get(mission_id, ()))
-
-    def total_subscribers(self) -> int:
-        return sum(len(queues) for queues in self._subscribers.values())
-
-    @contextmanager
-    def subscribe(self, mission_id: str) -> Iterator[asyncio.Queue[SSEEventEnvelope]]:
-        queue: asyncio.Queue[SSEEventEnvelope] = asyncio.Queue(maxsize=self._queue_bound)
-        self._subscribers.setdefault(mission_id, set()).add(queue)
-        try:
-            yield queue
-        finally:
-            queues = self._subscribers.get(mission_id)
-            if queues is not None:
-                queues.discard(queue)
-                if not queues:
-                    del self._subscribers[mission_id]
-
-    def history_after(self, mission_id: str, last_event_id: str | None) -> list[SSEEventEnvelope]:
-        events = list(self._history.get(mission_id, ()))
-        if last_event_id is None:
-            return []
-        for index, event in enumerate(events):
-            if event.event_id == last_event_id:
-                return events[index + 1 :]
-        return events
-
-    async def publish(self, event: SSEEventEnvelope) -> None:
-        if event.event_type != "heartbeat":
-            history = self._history.setdefault(event.mission_id, deque(maxlen=self._history_bound))
-            history.append(event)
-        for queue in tuple(self._subscribers.get(event.mission_id, ())):
-            if queue.full():
-                queue.get_nowait()  # a slow consumer loses its oldest frame, never blocks others
-            queue.put_nowait(event)
+from backend.monitoring.events import (
+    HISTORY_BOUND,
+    QUEUE_BOUND,
+    EventType,
+    MissionEventBroadcaster,
+    SSEEventEnvelope,
+)
 
 
 def format_frame(event: SSEEventEnvelope) -> str:
@@ -154,3 +85,18 @@ async def stream_mission(
         media_type="text/event-stream",
         headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"},
     )
+
+
+__all__ = [
+    "HISTORY_BOUND",
+    "QUEUE_BOUND",
+    "Broadcaster",
+    "EventType",
+    "MissionEventBroadcaster",
+    "SSEEventEnvelope",
+    "format_frame",
+    "get_broadcaster",
+    "mission_event_stream",
+    "router",
+    "stream_router",
+]
