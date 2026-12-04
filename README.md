@@ -82,9 +82,11 @@ python scripts/verify_m5.py           # final gate, runs verify_m1.py to verify_
 
 `scripts/verify_m5.py` stops at the first failing stage. It checks dependency pins, module boundaries and zero production mocks, lint and types, the `.kiro/` suite, the UI build, `tests/baseline/` checksums, the compose file and the demo mission, then prints a 15-point Kiroween readiness scorecard. Use `--skip-prior` to run only the M5 stages and `--skip-docker-daemon-check` when no container runtime is available.
 
-The full suite (ruff, `mypy --strict .`, pytest, `scripts/verify_m1.py` to `verify_m5.py`, UI typecheck, Vitest and build, `docker compose config` and `docker compose build`) runs in GitHub Actions only on manual dispatch: `.github/workflows/full-suite.yml`.
+The full suite (ruff, `mypy --strict .`, pytest, `scripts/verify_m1.py` to `verify_m5.py`, UI typecheck, Vitest and build, `docker compose config` and `docker compose build`) runs in GitHub Actions only on manual dispatch: `.github/workflows/full-suite.yml`. The Playwright end-to-end suite and its demo videos run in `.github/workflows/e2e-videos.yml`.
 
-The full suite (ruff, `mypy --strict .`, pytest, `scripts/verify_m1.py` to `verify_m5.py`, UI typecheck, Vitest and build, `docker compose config` and `docker compose build`) runs in GitHub Actions only on manual dispatch: `.github/workflows/full-suite.yml`.
+## Demo videos
+
+Per-test and full-walkthrough recordings of the working UI are listed in [docs/videos/README.md](docs/videos/README.md). They are produced by the `e2e-videos` GitHub Actions workflow (`.github/workflows/e2e-videos.yml`), which runs the Playwright suite in `tests/e2e`.
 
 All Python dependencies use `==` pins. All `ui/package.json` dependencies use exact `X.Y.Z` versions.
 
