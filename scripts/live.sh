@@ -7,7 +7,6 @@ GATEWAY_URL="${AGENTFORGE_KIRO_GATEWAY_URL:-http://localhost:5476}"
 APP_NAME="agentforge"
 BACKEND_PORT="${AGENTFORGE_BACKEND_PORT:-8000}"
 UI_PORT=5173
-KIROCREW_HOME="${KIROCREW_HOME:-$HOME/.kiro/crew}"
 PYTHON="${ROOT}/.venv/bin/python"
 PIDS=()
 
@@ -60,22 +59,62 @@ if [[ ! -f "$ROOT/ui/dist/index.html" ]]; then
   (cd "$ROOT/ui" && npm ci && npm run build)
 fi
 
-log "installing and enabling the ${APP_NAME} app (22 agents)"
-if ! kirocrew app install "$ROOT"; then
-  kirocrew app update "$APP_NAME" || die "could not install or update the app"
-fi
-kirocrew app enable "$APP_NAME" || die "enable failed. Trust the app first (Settings, Security, Third-party apps in the dashboard at ${GATEWAY_URL}), then run make live again"
+log "registering ${APP_NAME} as a self-managed app"
+register_body="$("$PYTHON" - "$ROOT/app.json" <<'PY'
+import json
+import sys
 
-secret="${KIROCREW_PROXY_SECRET:-}"
-if [[ -z "$secret" && -r "$KIROCREW_HOME/apps/$APP_NAME/.app_secret" ]]; then
-  secret="$(<"$KIROCREW_HOME/apps/$APP_NAME/.app_secret")"
-fi
-[[ -n "$secret" ]] || die "no app secret. Set KIROCREW_PROXY_SECRET or check ${KIROCREW_HOME}/apps/${APP_NAME}/.app_secret"
+manifest = json.load(open(sys.argv[1], encoding="utf-8"))
+for key in ("agents", "backend", "ui"):
+    manifest.pop(key, None)
+print(json.dumps({
+    "name": manifest["name"],
+    "version": manifest["version"],
+    "displayName": manifest["displayName"],
+    "resources": "app",
+    "lifecycle": "app",
+    "manifest": manifest,
+}))
+PY
+)"
+# Loopback requests from the owner need no token. The response carries the app secret
+# (field "secret"); a repeat registration returns the same stored secret.
+register_response="$(printf '%s' "$register_body" | curl -sS --max-time 20 -X POST \
+  -H 'Content-Type: application/json' --data-binary @- "$GATEWAY_URL/api/apps/register")" \
+  || die "could not reach ${GATEWAY_URL}/api/apps/register"
+secret="$(printf '%s' "$register_response" | "$PYTHON" -c 'import json,sys
+try:
+    data = json.load(sys.stdin)
+except ValueError:
+    data = {}
+print(data.get("secret", "") if isinstance(data, dict) else "")')"
+[[ -n "$secret" ]] || die "registration returned no app secret. Is the gateway local and owner-enabled? Open ${GATEWAY_URL} and check the app list"
+unset register_response register_body
+
+log "writing the 22 agents as ${APP_NAME}--<role> into the kiro-cli agents folder"
+"$PYTHON" - "$ROOT/agents" "$APP_NAME" "${KIRO_HOME:-$HOME/.kiro}/agents" <<'PY'
+import json
+import pathlib
+import sys
+
+src, app, dest = pathlib.Path(sys.argv[1]), sys.argv[2], pathlib.Path(sys.argv[3])
+dest.mkdir(parents=True, exist_ok=True)
+count = 0
+for path in sorted(src.glob("*.json")):
+    spec = json.loads(path.read_text(encoding="utf-8"))
+    role = str(spec.get("name", path.stem))
+    spec["name"] = f"{app}--{role}"
+    (dest / f"{app}--{role}.json").write_text(json.dumps(spec, indent=2) + "\n", encoding="utf-8")
+    count += 1
+print(f"[live] wrote {count} agent files to {dest}")
+PY
 
 log "starting the backend on 127.0.0.1:${BACKEND_PORT}"
 (
   cd "$ROOT"
+  # Self-managed: no gateway origin or origin proof is injected. The secret lives only in this process environment.
   export PORT="$BACKEND_PORT" KIROCREW_APP_NAME="$APP_NAME" KIROCREW_PROXY_SECRET="$secret"
+  unset KIROCREW_GATEWAY_ORIGIN KIROCREW_GATEWAY_ORIGIN_PROOF
   export AGENTFORGE_KIRO_GATEWAY_URL="$GATEWAY_URL"
   exec "$PYTHON" -m backend.serve
 ) &

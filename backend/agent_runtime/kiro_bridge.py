@@ -168,6 +168,9 @@ class TokenManager:
     async def _exchange(self) -> None:
         if not self._app_name or not self._secret:
             raise KiroGatewayError("KIROCREW_APP_NAME and KIROCREW_PROXY_SECRET are required")
+        # A gateway-spawned backend receives KIROCREW_GATEWAY_ORIGIN_PROOF and it is verified.
+        # A self-managed backend (secret from POST /api/apps/register) has no proof, so the
+        # check is skipped by design and the gateway URL comes from AGENTFORGE_KIRO_GATEWAY_URL.
         if self._origin_proof and self._origin is not None:
             if not verify_origin_proof(self._origin, self._secret, self._origin_proof):
                 raise KiroGatewayError("gateway origin proof does not match; refusing the secret")
