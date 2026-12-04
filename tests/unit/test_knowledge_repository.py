@@ -26,7 +26,8 @@ async def test_zones_are_segregated_by_mission_and_zone(session: AsyncSession) -
     await repo.write_artifact(M, "RESEARCH_LIBRARY", "Research/Auth", body("r"), "a", "SUBMASTER")
     await repo.write_artifact(M, "ACCESS_CONTROL_DECISIONS", "d/1", body("d"), "a", "MASTER")
     await repo.write_artifact("m2", "RESEARCH_LIBRARY", "Research/Auth", body("other"), "a", "X")
-    assert (await repo.read_artifact(M, "RESEARCH_LIBRARY", "Research/Auth")) is not None
+    found = await repo.read_artifact(M, "RESEARCH_LIBRARY", "Research/Auth")
+    assert found is not None and found.content == "r"
     assert await repo.read_artifact(M, "MISSION_CHARTER", "Research/Auth") is None
     assert [a.content for a in await repo.list_zone_artifacts(M, "RESEARCH_LIBRARY")] == ["r"]
     assert [a.content for a in await repo.list_zone_artifacts("m2", "RESEARCH_LIBRARY")] == [

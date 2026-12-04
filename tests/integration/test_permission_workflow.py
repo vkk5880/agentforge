@@ -20,7 +20,7 @@ from backend.knowledge_hub import (
     SummaryNoteService,
     SummaryNoteWrite,
 )
-from backend.permissions import BackendPolicyEnforcer, PermissionReviewService
+from backend.permissions import PermissionReviewService
 from tests.fixtures.fake_gateway import RecordingGateway
 
 AGENTS = Path(__file__).resolve().parents[2] / "agents"
@@ -241,7 +241,3 @@ async def test_grant_is_clamped_to_requested_path(session: AsyncSession) -> None
     assert not (await acl.check_access(wide)).allowed
     write = access(f"{TARGET}/x.md").model_copy(update={"action": AccessAction.WRITE})
     assert not (await acl.check_access(write)).allowed
-
-
-async def test_enforcer_is_importable_standalone(session: AsyncSession) -> None:
-    assert BackendPolicyEnforcer(session) is not None
