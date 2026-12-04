@@ -27,7 +27,7 @@
       "event": "agentStop",
       "action": {
         "type": "command",
-        "command": "ruff check . && mypy --strict backend mcp_server && python -m pytest tests/unit tests/integration tests/baseline -q && (cd ui && npx tsc --noEmit)"
+        "command": "ruff check . && mypy --strict . && python -m pytest tests/unit tests/integration tests/baseline -q && (cd ui && npx tsc --noEmit)"
       },
       "description": "Run pytest (including the isolation canary and ACL integration tests), ruff, mypy --strict and tsc --noEmit."
     },
