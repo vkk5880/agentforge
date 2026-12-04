@@ -9,7 +9,7 @@ BODY: dict[str, Any] = {
     "expected_version": 0,
     "budget_ceiling_usd": "12.50",
     "timeout_seconds": 90,
-    "max_retries": 3,  # the defaults: only the planner and verifier roles may change them
+    "max_retries": 3,  # the defaults: no role may change the loop limits
     "max_challenge_rounds": 2,
     "model": "claude-sonnet-4",
     "reason": "tighten the planner",
@@ -29,18 +29,18 @@ async def test_list_and_get_defaults(tmp_path: Path) -> None:
 async def test_put_versions_audits_and_conflicts(tmp_path: Path) -> None:
     async with network_app(tmp_path) as h:
         url = "/api/v1/settings/roles/implementation-planner"
-        ok = await h.client.put(url, json={**BODY, "max_retries": 4}, headers=HUMAN)
+        ok = await h.client.put(url, json={**BODY, "timeout_seconds": 100}, headers=HUMAN)
         assert ok.status_code == 200, ok.text
         saved = ok.json()
         assert saved["version"] == 1 and saved["source"] == "override"
         assert saved["budget_ceiling_usd"] == "12.50" and saved["updated_by"] == "alice"
-        stale = await h.client.put(url, json={**BODY, "max_retries": 4}, headers=HUMAN)
+        stale = await h.client.put(url, json={**BODY, "timeout_seconds": 100}, headers=HUMAN)
         assert stale.status_code == 409
         assert stale.json()["code"] == "SETTINGS_VERSION_CONFLICT"
         assert stale.json()["current_version"] == 1
         second = await h.client.put(
             url,
-            json={**BODY, "expected_version": 1, "max_retries": 5, "reason": "more"},
+            json={**BODY, "expected_version": 1, "timeout_seconds": 110, "reason": "more"},
             headers=MASTER,
         )
         assert second.json()["version"] == 2
@@ -49,7 +49,7 @@ async def test_put_versions_audits_and_conflicts(tmp_path: Path) -> None:
         assert history[1]["author"] == "alice" and history[0]["author"] == "master"
         audit = (await h.client.get("/api/v1/settings/audit")).json()
         assert [a["action"] for a in audit] == ["role_settings.update"] * 2
-        assert audit[1]["detail"]["changes"]["max_retries"] == [3, 4]
+        assert audit[1]["detail"]["changes"]["timeout_seconds"] == [5, 100]
 
 
 @pytest.mark.parametrize(
@@ -143,16 +143,21 @@ async def test_limits_no_loop_reads_are_read_only(tmp_path: Path) -> None:
         roles = {r["role"]: r for r in (await h.client.get("/api/v1/settings/roles")).json()}
         assert roles["architect"]["max_retries_editable"] is False
         assert roles["architect"]["max_challenge_rounds_editable"] is False
-        assert roles["implementation-planner"]["max_retries_editable"] is True
-        assert roles["research-verifier"]["max_challenge_rounds_editable"] is True
+        for role in ("implementation-planner", "research-verifier"):
+            assert roles[role]["max_retries_editable"] is False
+            assert roles[role]["max_challenge_rounds_editable"] is False
         for patch in ({"max_retries": 5}, {"max_challenge_rounds": 5}):
             r = await h.client.put(
                 "/api/v1/settings/roles/architect", json={**BODY, **patch}, headers=HUMAN
             )
             assert r.status_code == 422 and r.json()["code"] == "SETTING_NOT_CONSUMED"
+        for role in ("implementation-planner", "research-verifier"):
+            r = await h.client.put(
+                f"/api/v1/settings/roles/{role}", json={**BODY, "max_retries": 6}, headers=HUMAN
+            )
+            assert r.status_code == 422 and r.json()["code"] == "SETTING_NOT_CONSUMED"
+        # the stored value still shows, and an unchanged limit lets other fields save
         ok = await h.client.put(
-            "/api/v1/settings/roles/implementation-planner",
-            json={**BODY, "max_retries": 6},
-            headers=HUMAN,
+            "/api/v1/settings/roles/implementation-planner", json=BODY, headers=HUMAN
         )
-        assert ok.status_code == 200 and ok.json()["max_retries"] == 6
+        assert ok.status_code == 200 and ok.json()["max_retries"] == 3

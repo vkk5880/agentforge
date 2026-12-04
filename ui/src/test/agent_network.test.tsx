@@ -130,14 +130,17 @@ describe("AgentNetwork", () => {
     setup({
       getRoleSettings: vi
         .fn()
-        .mockResolvedValue(settings({ max_retries_editable: false, max_challenge_rounds_editable: true })),
+        .mockResolvedValue(settings({ max_retries_editable: false, max_challenge_rounds_editable: false })),
     });
     fireEvent.click(await screen.findByTestId("node-implementation-worker"));
     const panel = await screen.findByTestId("settings-panel");
     await waitFor(() => expect(within(panel).getByLabelText("Max retries")).toHaveValue(3));
     expect(within(panel).getByLabelText("Max retries")).toHaveAttribute("readonly");
-    expect(within(panel).getByLabelText("Max challenge rounds")).not.toHaveAttribute("readonly");
-    expect(within(panel).getByTestId("limits-read-only")).toHaveTextContent("Max retries is read-only");
+    expect(within(panel).getByLabelText("Max challenge rounds")).toHaveAttribute("readonly");
+    expect(within(panel).getByTestId("limits-read-only")).toHaveTextContent(
+      "Max retries and Max challenge rounds are read-only",
+    );
+    expect(within(panel).getByTestId("limits-read-only")).toHaveTextContent("only when a loop is built with a settings reader");
   });
 
   it("shows an error state and an empty state", async () => {

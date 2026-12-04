@@ -1,5 +1,5 @@
-"""A saved retry or challenge-round limit changes how the real loops behave, and only roles
-whose loops read a limit may change it."""
+"""A saved retry or challenge-round limit changes how the real loops behave when they are built
+with a settings reader. No production code builds them, so no role may change either limit."""
 
 from decimal import Decimal
 
@@ -10,6 +10,7 @@ from backend.config import Settings
 from backend.contracts.settings import RoleSettingsUpdate
 from backend.orchestration import ImplementationPlannerLoop
 from backend.research_engine import ResearchVerifierService
+from backend.settings_engine import service as service_module
 from backend.settings_engine.provider import RoleDefaults
 from backend.settings_engine.reader import DbRoleSettingsReader
 from backend.settings_engine.service import RoleSettingsService, SettingNotConsumedError
@@ -36,8 +37,11 @@ async def save(
 
 
 async def test_saved_max_retries_changes_the_planner_loop(
-    session: AsyncSession, session_factory: async_sessionmaker[AsyncSession]
+    session: AsyncSession,
+    session_factory: async_sessionmaker[AsyncSession],
+    monkeypatch: pytest.MonkeyPatch,
 ) -> None:
+    monkeypatch.setattr(service_module, "RETRY_LIMIT_ROLES", frozenset({"implementation-planner"}))
     reader = DbRoleSettingsReader(lambda: session_factory, DEFAULTS)
     handler = make_handler(
         [plan_payload()], [FAILING], fixes=[{"sections": [section_payload("payments")]}]
@@ -57,8 +61,11 @@ async def test_saved_max_retries_changes_the_planner_loop(
 
 
 async def test_saved_max_challenge_rounds_changes_the_verifier_loop(
-    session: AsyncSession, session_factory: async_sessionmaker[AsyncSession]
+    session: AsyncSession,
+    session_factory: async_sessionmaker[AsyncSession],
+    monkeypatch: pytest.MonkeyPatch,
 ) -> None:
+    monkeypatch.setattr(service_module, "CHALLENGE_ROUND_ROLES", frozenset({"research-verifier"}))
     reader = DbRoleSettingsReader(lambda: session_factory, DEFAULTS)
     gap = {"verdict": "RESEARCH_REQUIRED", "warnings": [], "unresolved_topics": ["Tax"]}
     service, researcher, _ = build(session, [gap] * 5)
@@ -81,15 +88,16 @@ async def test_limits_without_a_consumer_are_refused(session: AsyncSession) -> N
     service = RoleSettingsService(session, DEFAULTS, Catalog([]))
     view = await service.get_role("architect")
     assert view.max_retries_editable is False and view.max_challenge_rounds_editable is False
-    planner = await service.get_role("implementation-planner")
-    assert planner.max_retries_editable is True and planner.max_challenge_rounds_editable is False
-    verifier = await service.get_role("research-verifier")
-    assert verifier.max_retries_editable is False and verifier.max_challenge_rounds_editable is True
+    for role in ("implementation-planner", "research-verifier"):
+        v = await service.get_role(role)
+        assert v.max_retries_editable is False and v.max_challenge_rounds_editable is False
     for role, patch in [
         ("architect", {"max_retries": 5}),
         ("architect", {"max_challenge_rounds": 5}),
+        ("implementation-planner", {"max_retries": 5}),
         ("implementation-planner", {"max_challenge_rounds": 5}),
         ("research-verifier", {"max_retries": 5}),
+        ("research-verifier", {"max_challenge_rounds": 5}),
     ]:
         with pytest.raises(SettingNotConsumedError):
             await service.update_role(role, update(**patch), "a", "human-owner")

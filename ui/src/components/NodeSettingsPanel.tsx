@@ -395,8 +395,8 @@ function AgentSection({
               .filter((x) => x !== null)
               .join(" and ")}{" "}
             {!current.max_retries_editable && !current.max_challenge_rounds_editable ? "are" : "is"} read-only:
-            no loop reads {!current.max_retries_editable && !current.max_challenge_rounds_editable ? "them" : "it"} for
-            this role, so a saved change would have no effect.
+            the stored value is shown, but the limit applies only when a loop is built with a settings reader, and no
+            mission does that yet.
           </p>
         ) : null}
         <label className="block text-sm" htmlFor="set-model">Model</label>
