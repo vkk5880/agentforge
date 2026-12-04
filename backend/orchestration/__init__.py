@@ -1,3 +1,17 @@
+from backend.orchestration.ai_scheduler import (
+    AISchedulerAdapter,
+    ProposedWaveItem,
+    ScheduleProposal,
+)
+from backend.orchestration.backend_scheduler import (
+    AdaptiveSchedulerCoordinator,
+    ApprovedExecutionSchedule,
+    BackendCapacityValidator,
+    CapacityEnvelope,
+    ExecutionWave,
+    ScheduleRejectionReport,
+    SchedulingEscalationError,
+)
 from backend.orchestration.dependency_graph import (
     CriticalPathMetrics,
     CyclicDependencyError,
@@ -21,6 +35,16 @@ from backend.orchestration.task_splitter import (
 )
 
 __all__ = [
+    "AISchedulerAdapter",
+    "AdaptiveSchedulerCoordinator",
+    "ApprovedExecutionSchedule",
+    "BackendCapacityValidator",
+    "CapacityEnvelope",
+    "ExecutionWave",
+    "ProposedWaveItem",
+    "ScheduleProposal",
+    "ScheduleRejectionReport",
+    "SchedulingEscalationError",
     "CriticalPathMetrics",
     "CyclicDependencyError",
     "ImplementationTaskNode",

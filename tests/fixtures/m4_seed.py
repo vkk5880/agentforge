@@ -155,3 +155,25 @@ async def verified_plan(
         attempt_count=1,
         status="VERIFIED",
     )
+
+
+def make_dag(tasks: list[dict[str, Any]], mission_id: str = MID, arch_version: int = 1) -> Any:
+    from backend.orchestration import (
+        ImplementationTaskNode,
+        SplitVerificationVerdict,
+        TaskDependencyGraph,
+        VerifiedTaskDAG,
+    )
+
+    nodes = [
+        ImplementationTaskNode.model_validate({**t, "arch_version": arch_version}) for t in tasks
+    ]
+    return VerifiedTaskDAG(
+        dag_id="dag-test",
+        mission_id=mission_id,
+        arch_version=arch_version,
+        groups=sorted({n.group_id for n in nodes}),
+        tasks=nodes,
+        metrics=TaskDependencyGraph.validate_and_compute_metrics(nodes),
+        verifier_verdict=SplitVerificationVerdict(passed=True, defects=[]),
+    )
