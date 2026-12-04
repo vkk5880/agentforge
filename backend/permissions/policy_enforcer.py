@@ -1,7 +1,6 @@
 """Deterministic policy ceiling applied to every Permission Agent proposal."""
 
 import json
-import re
 from datetime import datetime
 from uuid import uuid4
 
@@ -18,6 +17,7 @@ from backend.contracts.permissions import (
     PermissionRequest,
     normalize_branch_path,
     path_within,
+    protected_path_reason,
 )
 from backend.db.models import Base, UTCDateTime, utcnow
 from backend.knowledge_hub import (
@@ -28,11 +28,7 @@ from backend.knowledge_hub import (
 )
 from backend.knowledge_hub.access_control import BRANCH_ZONES
 
-_SECRET_SEGMENT = re.compile(
-    r"(^\.env|secret|credential|passw(or)?d|private[_-]?key|id_rsa|\.pem$|\.key$)", re.IGNORECASE
-)
 _FORBIDDEN_WRITE_ZONES = frozenset({HubZone.MISSION_CHARTER, HubZone.ACCESS_CONTROL_DECISIONS})
-_FORBIDDEN_ROOTS = (("tests", "baseline"),)
 _ENFORCER_ID = "backend-policy-enforcer"
 
 
@@ -86,17 +82,13 @@ def check_request_policy(mission_id: str, request: PermissionRequest) -> str:
         path = normalize_branch_path(request.requested_path)
     except ValueError as exc:
         raise SensitivePolicyViolationError(f"unusable requested path: {exc}") from exc
-    segments = path.split("/")
     if request.action is AccessAction.WRITE and request.zone in _FORBIDDEN_WRITE_ZONES:
         raise SensitivePolicyViolationError(
             f"autonomous WRITE to {request.zone.value} is forbidden"
         )
-    lowered = [s.lower() for s in segments]
-    for root in _FORBIDDEN_ROOTS:
-        if any(lowered[i : i + len(root)] == list(root) for i in range(len(lowered))):
-            raise SensitivePolicyViolationError("protected baseline paths cannot be granted")
-    if any(_SECRET_SEGMENT.search(s) for s in segments):
-        raise SensitivePolicyViolationError("secrets and credentials cannot be granted")
+    protected = protected_path_reason(path)
+    if protected is not None:
+        raise SensitivePolicyViolationError(protected)
     if request.zone not in BRANCH_ZONES:
         raise SensitivePolicyViolationError(
             f"grants only cover branch zones, not {request.zone.value}"

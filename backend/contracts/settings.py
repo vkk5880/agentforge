@@ -129,7 +129,7 @@ GrantMode = Literal["read", "write"]
 class AclGrantCreate(BaseModel):
     """A durable role-level hub grant, limited to the branch-addressed zones."""
 
-    model_config = _STRICT
+    model_config = ConfigDict(extra="forbid")
 
     role: AgentRole
     zone: HubZone

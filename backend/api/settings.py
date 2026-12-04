@@ -11,12 +11,21 @@ from backend.api.missions import get_gateway_client, get_settings_dep
 from backend.api.stream import Broadcaster
 from backend.config import Settings
 from backend.contracts.settings import (
+    AclGrantCreate,
+    AclGrantView,
     AgentCatalogResponse,
     ModelsResponse,
     RoleSettingsUpdate,
     RoleSettingsVersion,
     RoleSettingsView,
     SettingsAuditEntry,
+)
+from backend.settings_engine.acl import (
+    AclGrantInvalidError,
+    AclGrantService,
+    GrantConflictError,
+    GrantNotFoundError,
+    GuardianReadOnlyError,
 )
 from backend.settings_engine.audit import list_audit
 from backend.settings_engine.provider import RoleBudgetExceededError, RoleDefaults
@@ -74,6 +83,22 @@ def register_settings_error_handlers(app: FastAPI) -> None:
     async def role_budget(_: Request, exc: Exception) -> JSONResponse:
         return _json(status.HTTP_409_CONFLICT, "ROLE_BUDGET_EXCEEDED", exc)
 
+    async def guardian_read_only(_: Request, exc: Exception) -> JSONResponse:
+        return _json(status.HTTP_403_FORBIDDEN, "GUARDIAN_READ_ONLY", exc)
+
+    async def grant_invalid(_: Request, exc: Exception) -> JSONResponse:
+        return _json(status.HTTP_422_UNPROCESSABLE_CONTENT, "ACL_GRANT_INVALID", exc)
+
+    async def grant_missing(_: Request, exc: Exception) -> JSONResponse:
+        return _json(status.HTTP_404_NOT_FOUND, "GRANT_NOT_FOUND", exc)
+
+    async def grant_conflict(_: Request, exc: Exception) -> JSONResponse:
+        return _json(status.HTTP_409_CONFLICT, "GRANT_CONFLICT", exc)
+
+    app.add_exception_handler(GuardianReadOnlyError, guardian_read_only)
+    app.add_exception_handler(AclGrantInvalidError, grant_invalid)
+    app.add_exception_handler(GrantNotFoundError, grant_missing)
+    app.add_exception_handler(GrantConflictError, grant_conflict)
     app.add_exception_handler(UnknownRoleError, unknown_role)
     app.add_exception_handler(SettingsVersionConflictError, conflict)
     app.add_exception_handler(InvalidModelError, invalid_model)
@@ -137,3 +162,52 @@ async def settings_audit(
     limit: Annotated[int, Query(ge=1, le=500)] = 200,
 ) -> list[SettingsAuditEntry]:
     return await list_audit(session, action, limit)
+
+
+@router.get("/acl/grants")
+async def list_grants(session: Session, include_revoked: bool = False) -> list[AclGrantView]:
+    return await AclGrantService(session).list_grants(include_revoked)
+
+
+@router.post("/acl/grants", status_code=status.HTTP_201_CREATED)
+async def create_grant(
+    body: AclGrantCreate, principal: PrincipalDep, session: Session, broadcaster: Broadcaster
+) -> AclGrantView:
+    view = await AclGrantService(session).grant(body, principal.actor, principal.kind)
+    await session.commit()
+    await broadcaster.publish_to_active_missions(
+        "graph.setting_changed",
+        {
+            "scope": "acl_grant",
+            "change": "granted",
+            "grant_id": view.id,
+            "role": view.role.value,
+            "zone": view.zone.value,
+            "path": view.path,
+            "mode": view.mode,
+            "actor": principal.actor,
+        },
+    )
+    return view
+
+
+@router.delete("/acl/grants/{grant_id}")
+async def revoke_grant(
+    grant_id: int, principal: PrincipalDep, session: Session, broadcaster: Broadcaster
+) -> AclGrantView:
+    view = await AclGrantService(session).revoke(grant_id, principal.actor, principal.kind)
+    await session.commit()
+    await broadcaster.publish_to_active_missions(
+        "graph.setting_changed",
+        {
+            "scope": "acl_grant",
+            "change": "revoked",
+            "grant_id": view.id,
+            "role": view.role.value,
+            "zone": view.zone.value,
+            "path": view.path,
+            "mode": view.mode,
+            "actor": principal.actor,
+        },
+    )
+    return view
