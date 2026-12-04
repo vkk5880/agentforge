@@ -5,6 +5,20 @@ from backend.knowledge_hub.repository import (
     HubAuthorityError,
     KnowledgeHubRepository,
 )
+from backend.knowledge_hub.research_requests import (
+    CrossAgentRequestQueue,
+    RequestAlreadyClaimedError,
+    RequestNotFoundError,
+    RequestOwnershipError,
+    RequestStatus,
+    ResearchRequestCreate,
+    ResearchRequestRecord,
+)
+from backend.knowledge_hub.shared_watchlist import (
+    SharedWatchlistService,
+    WatchlistEntry,
+    WatchlistEntryCreate,
+)
 from backend.knowledge_hub.summary_notes import (
     SummaryNoteRecord,
     SummaryNoteService,
@@ -14,11 +28,21 @@ from backend.knowledge_hub.summary_notes import (
 __all__ = [
     "AgentCompletionLog",
     "AgentLogService",
+    "CrossAgentRequestQueue",
     "HubArtifactRecord",
     "HubArtifactWrite",
     "HubAuthorityError",
     "KnowledgeHubRepository",
+    "RequestAlreadyClaimedError",
+    "RequestNotFoundError",
+    "RequestOwnershipError",
+    "RequestStatus",
+    "ResearchRequestCreate",
+    "ResearchRequestRecord",
+    "SharedWatchlistService",
     "SummaryNoteRecord",
     "SummaryNoteService",
     "SummaryNoteWrite",
+    "WatchlistEntry",
+    "WatchlistEntryCreate",
 ]
