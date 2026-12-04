@@ -17,7 +17,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from backend.api.missions import get_gateway_client
 from backend.api.stream import MissionEventBroadcaster
 from backend.config import Settings
-from backend.db import create_db_engine, create_session_factory, init_db
+from backend.db import create_db_engine, create_session_factory, get_session_factory, init_db
 from backend.db.models import MissionRow
 from backend.main import create_app
 from backend.monitoring import (
@@ -34,6 +34,8 @@ from backend.monitoring import (
 )
 from backend.monitoring.agent_passport import PassportRow
 from backend.monitoring.replay_engine import compute_trace_digest
+from backend.orchestration.backend_scheduler import ExecutionScheduleRow
+from backend.orchestration.worker_allocator import WorktreeLeaseRow
 from tests.fixtures.fake_gateway import RecordingGateway
 
 MID = "mission-1"
@@ -322,3 +324,38 @@ async def test_api_replay_passports_guardian_and_workforce(client: httpx.AsyncCl
     missing = await client.post(f"/api/v1/missions/{MID}/replay", json={"fixture_id": "nope"})
     assert missing.status_code == 404
     assert (await client.get("/api/v1/missions/ghost/passports")).status_code == 404
+
+
+async def test_api_execution_view_reports_c_max_and_worktrees(client: httpx.AsyncClient) -> None:
+    empty = (await client.get(f"/api/v1/missions/{MID}/execution")).json()
+    assert empty["c_max"] is None
+    assert empty["worktrees"] == []
+    async with get_session_factory()() as s:
+        s.add(
+            ExecutionScheduleRow(
+                schedule_id="sch-1",
+                mission_id=MID,
+                arch_version=1,
+                c_max=3,
+                schedule_json={"waves": [{"wave_index": 0, "task_ids": ["t1"]}]},
+            )
+        )
+        s.add(
+            WorktreeLeaseRow(
+                lease_id="l1",
+                mission_id=MID,
+                task_id="t1",
+                arch_version=1,
+                worktree_path="/data/worktrees/t1",
+                branch_name="task/t1",
+                base_commit="abc",
+                owned_paths=["backend/x"],
+                status="ACTIVE",
+            )
+        )
+        await s.commit()
+    view = (await client.get(f"/api/v1/missions/{MID}/execution")).json()
+    assert view["c_max"] == 3
+    assert view["active_workers"] == 1
+    assert view["waves"][0]["task_ids"] == ["t1"]
+    assert view["worktrees"][0]["branch_name"] == "task/t1"

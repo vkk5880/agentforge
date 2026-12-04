@@ -27,6 +27,8 @@ from backend.monitoring import (
     ReplaySessionResult,
 )
 from backend.monitoring.cost_tracker import ModelRateCard
+from backend.orchestration.backend_scheduler import ExecutionScheduleRow
+from backend.orchestration.worker_allocator import WorktreeLeaseRow
 
 router = APIRouter(prefix="/api/v1/missions", tags=["monitoring"])
 monitoring_router = router
@@ -63,6 +65,27 @@ class WorkforceNode(BaseModel):
     spawn_flags: dict[str, Any]
     session_terminated: bool
     created_at: str
+
+
+class WorktreeView(BaseModel):
+    model_config = ConfigDict(extra="forbid", frozen=True)
+
+    lease_id: str
+    task_id: str
+    worktree_path: str
+    branch_name: str
+    status: str
+
+
+class ExecutionView(BaseModel):
+    model_config = ConfigDict(extra="forbid", frozen=True)
+
+    mission_id: str
+    schedule_id: str | None
+    c_max: int | None
+    active_workers: int
+    waves: list[dict[str, Any]]
+    worktrees: list[WorktreeView]
 
 
 @router.get("/{mission_id}/passports")
@@ -140,6 +163,39 @@ async def workforce(mission_id: MissionId, session: Session) -> list[WorkforceNo
         )
         for r in rows
     ]
+
+
+@router.get("/{mission_id}/execution")
+async def execution(mission_id: MissionId, session: Session) -> ExecutionView:
+    schedule = await session.scalar(
+        select(ExecutionScheduleRow)
+        .where(ExecutionScheduleRow.mission_id == mission_id)
+        .order_by(ExecutionScheduleRow.created_at.desc(), ExecutionScheduleRow.schedule_id)
+        .limit(1)
+    )
+    leases = await session.scalars(
+        select(WorktreeLeaseRow)
+        .where(WorktreeLeaseRow.mission_id == mission_id)
+        .order_by(WorktreeLeaseRow.created_at, WorktreeLeaseRow.lease_id)
+    )
+    views = [
+        WorktreeView(
+            lease_id=r.lease_id,
+            task_id=r.task_id,
+            worktree_path=r.worktree_path,
+            branch_name=r.branch_name,
+            status=r.status,
+        )
+        for r in leases
+    ]
+    return ExecutionView(
+        mission_id=mission_id,
+        schedule_id=schedule.schedule_id if schedule else None,
+        c_max=schedule.c_max if schedule else None,
+        active_workers=sum(1 for v in views if v.status == "ACTIVE"),
+        waves=list(schedule.schedule_json.get("waves", [])) if schedule else [],
+        worktrees=views,
+    )
 
 
 def _rate_card(settings: Settings) -> ModelRateCard:
