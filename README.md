@@ -19,7 +19,8 @@ It is built as a Kiro Crew application for the Kiroween 2026 Frankenstein catego
 | 9 | AI scheduler proposals validated by the backend `C_max` rules, run in isolated Git worktrees | `backend/orchestration/` |
 | 10 | Five-level QA with a protected `tests/baseline/` suite | `backend/verification/` |
 | 11 | Monitor-only Mission Guardian 2.0 that reports issues and never edits state | `backend/monitoring/mission_guardian.py` |
-| 12 | Agent Passports, `Decimal` cost tracking and offline Time-Machine Replay | `backend/monitoring/` |
+| 12 | Agent Passports, `Decimal` cost tracking and offline Time-Machine Replay. Every live run records its audit row, passport and cost (gateway credits times `AGENTFORGE_USD_PER_CREDIT`, or a character-based estimate when the gateway reports none) | `backend/monitoring/` |
+| 13 | Live Agent Network: a graph of the agents of a mission, their Hub reads and writes, permission requests and Guardian issues, with per-role settings (budget ceiling, timeout, retries, challenge rounds, model) and Hub grants that only the human owner or Master may change, versioned and audited | `backend/monitoring/network_graph.py`, `backend/settings_engine/`, `ui/src/pages/AgentNetwork.tsx` |
 
 ## Architecture
 
@@ -45,15 +46,46 @@ Mission Control UI (React, TypeScript, Vite, Tailwind)   MCP clients (Kiro IDE)
 - `ui/` is the Mission Control dashboard with eight views: Mission Control, Agent Workforce, Task Explorer, Knowledge Hub, Issues and Permissions, Verification and Replay, Guardian and Logs, and Agent Network.
 - `tests/fixtures/` is the only place for fakes, recorded runs and demo data. Production folders hold none.
 
-## Quick start
+## Quick start (live)
 
-One command starts the backend on port 8000 and the dashboard on port 5173:
+AgentForge runs live against a real Kiro Crew gateway and real agents. There is no demo mode or seed data in this path.
 
-```bash
-docker compose up
-```
+1. Install Python 3.11, Node 22.12 or newer, [`kiro-cli`](https://kiro.dev/cli/) and Kiro Crew (`curl -fsSL https://download.crew.kiro.dev/cli.sh | sh -s -- --version 0.14.1`).
+2. Sign in once: `kiro-cli login`. Credentials stay with `kiro-cli`; nothing is stored in this repository.
+3. Create the environment: `python -m venv .venv && .venv/bin/pip install -r requirements.txt`, then `npm ci` in `ui/`.
+4. Run `make live`.
 
-The stack reads the defaults listed in `.env.example`. Copy that file to `.env` to override them. The Kiro Crew gateway is expected at `AGENTFORGE_KIRO_GATEWAY_URL` (default `http://host.docker.internal:5476`). Add `--profile postgres` to start PostgreSQL as well.
+`make live` (`scripts/live.sh`) checks `kiro-cli whoami`, starts the Kiro Crew gateway on port 5476 when it is not already answering, builds the UI if needed, runs `kirocrew app install` and `kirocrew app enable agentforge`, starts the backend on `127.0.0.1:8000` and the UI on port 5173, and stops everything on Ctrl+C. The backend gets the app secret from `KIROCREW_PROXY_SECRET` or from `$KIROCREW_HOME/apps/agentforge/.app_secret`. The UI dev server proxies `/api/v1` to the backend, so the browser only needs port 5173. If `kirocrew app enable` refuses an untrusted app, trust it under Settings, Security, Third-party apps in the dashboard at `http://localhost:5476`, then run `make live` again.
+
+### Codespaces
+
+1. Open the repository in a Codespace. `.devcontainer/` pins the image, Node 22.23.4 and Kiro Crew 0.14.1, and installs `kiro-cli`, the Python environment and both npm trees.
+2. In the terminal run `kiro-cli login` and finish the sign-in in your browser.
+3. Run `make live`.
+4. Open the forwarded ports: 5173 is AgentForge, 5476 is the Kiro Crew dashboard, 8000 is the API.
+
+### Settings
+
+Per-role defaults come from the environment until a human saves an override in the Agent Network panel. All of them are listed in `.env.example`:
+
+| Setting | Default | Meaning |
+| :-- | :-- | :-- |
+| `AGENTFORGE_BUDGET_CEILING_USD` | `25.00` | Role budget ceiling. A role whose recorded spend in a mission has reached it is refused |
+| `AGENTFORGE_KIRO_GATEWAY_TIMEOUT_SECONDS` | `120` | Role timeout |
+| `AGENTFORGE_ROLE_DEFAULT_MAX_RETRIES` | `3` | Role retry limit |
+| `AGENTFORGE_ROLE_DEFAULT_MAX_CHALLENGE_ROUNDS` | `2` | Challenger rounds per role |
+| `AGENTFORGE_KIRO_MODEL` | unset | Role model, unset lets the gateway choose |
+| `AGENTFORGE_USD_PER_CREDIT` | `0.04` | USD value of one Kiro credit, used to turn the credits a run reports into cost |
+
+### Docker
+
+`docker compose up` starts the backend on port 8000 and the dashboard on port 5173 with the defaults in `.env.example`. The gateway is expected at `AGENTFORGE_KIRO_GATEWAY_URL` (default `http://host.docker.internal:5476`). Add `--profile postgres` to start PostgreSQL as well.
+
+### Agent Network and graph settings
+
+The eighth view, Agent Network, draws the agents of the selected mission, the Knowledge Hub and Issue Hub, and the edges between them: spawned-by, Hub reads and writes (refused ones are marked), permission requests and Guardian issues. It updates over Server-Sent Events as agents start and finish. Clicking a node opens its settings, clicking a permission edge lets a human approve, deny or redirect a pending request, and the Master node can enforce a stage gate.
+
+Security model: only the human owner (`X-Principal: human-owner`) or Master may change anything. Every other role, including the Mission Guardian, is read-only and receives 403. Settings are versioned (a stale save gets 409), bounded, validated against the gateway model list, and each change is written to the audit log (`GET /api/v1/settings/audit`). Hub grants never cover the charter, decisions, baseline or secret paths. Reads are open.
 
 ### Kiro Crew connection
 
@@ -61,16 +93,7 @@ AgentForge talks to a real Kiro Crew gateway. Kiro Crew starts the backend (`pyt
 
 Each agent run is `POST /api/spawn` with `include_memory`, `include_lessons`, `include_project` and `keep` all `false` and `silent` true, a bounded `GET /api/spawn/{id}?wait_secs=N` poll, and `DELETE /api/spawn/{id}` afterwards. The earlier "terminate session" step maps to that DELETE. `POST /api/spawn/{id}/continue` is never used. `POST /api/spawn/{id}/release` is not needed because `keep` is never true. Spawned agent names use the `<app>--<role>` form, which the Kiro Crew docs do not confirm for the `agent` field. Outside Kiro Crew, set `KIROCREW_PROXY_SECRET` yourself; it is held as a secret value and never logged or returned by any API.
 
-Run it locally without containers (Python 3.11 and Node 22.12 or newer):
-
-```bash
-python -m venv .venv && source .venv/bin/activate
-pip install -r requirements.txt
-cp .env.example .env
-uvicorn backend.main:app --port 8000
-
-cd ui && npm ci && npm run dev
-```
+Running `uvicorn backend.main:app --port 8000` and `npm run dev` in `ui/` by hand also works once `KIROCREW_PROXY_SECRET` is set.
 
 Attach the MCP server to Kiro with `python -m mcp_server.server` (stdio transport, server name `agentforge-mission-intelligence`).
 
@@ -88,6 +111,8 @@ python scripts/verify_m5.py           # final gate, runs verify_m1.py to verify_
 
 `scripts/verify_m5.py` stops at the first failing stage. It checks dependency pins, module boundaries and zero production mocks, lint and types, the `.kiro/` suite, the UI build, `tests/baseline/` checksums, the compose file and the demo mission, then prints a 15-point Kiroween readiness scorecard. Use `--skip-prior` to run only the M5 stages and `--skip-docker-daemon-check` when no container runtime is available.
 
+Playwright specs run against the real backend and UI with a scripted gateway (`tests/e2e/support/gateway_server.py`) because `kiro-cli login` is personal and cannot run in CI. GitHub Actions therefore uses that gateway fake, while `make live` and Codespaces use the real one. Playwright browsers run only in GitHub Actions: locally use `npx tsc --noEmit` and `npx playwright test --list` in `tests/e2e`.
+
 The full suite (ruff, `mypy --strict .`, pytest, `scripts/verify_m1.py` to `verify_m5.py`, UI typecheck, Vitest and build, `docker compose config` and `docker compose build`) runs in GitHub Actions only on manual dispatch: `.github/workflows/full-suite.yml`. The Playwright end-to-end suite and its demo videos run in `.github/workflows/e2e-videos.yml`.
 
 ## Demo videos
@@ -96,11 +121,11 @@ Per-test and full-walkthrough recordings of the working UI are listed in [docs/v
 
 All Python dependencies use `==` pins. All `ui/package.json` dependencies use exact `X.Y.Z` versions.
 
-## The under-3-minute demo
+## Replay walkthrough in under 3 minutes
 
-The demo is deterministic and works offline. It follows one mission that mixes a secure e-commerce checkout with a PatchPilot defect repair:
+This walkthrough is deterministic and works offline, because Time-Machine Replay reads recorded runs and calls no gateway. It follows one mission that mixes a secure e-commerce checkout with a PatchPilot defect repair:
 
-1. Start the stack with `docker compose up`, open `http://localhost:5173` and start a mission. A fresh Clarifier asks one question, a fresh Master drafts the charter, and you approve it.
+1. Start the stack with `make live` (or `docker compose up`), open `http://localhost:5173` and start a mission. A fresh Clarifier asks one question, a fresh Master drafts the charter, and you approve it.
 2. In Verification and Replay, enter the fixture id `demo-ecommerce-patchpilot` and run **Time-Machine Replay**. The 17 recorded steps replay offline in seconds. The result shows `external_calls_made: 0` and `trace_digest_match: true`.
 3. Open Guardian and Logs to see the read-only Guardian banner, the `CostTracker` budget meter and the live completion log.
 4. Open Issues and Permissions to see denied out-of-branch reads, the Permission Agent `ALTERNATIVE` card and the Master stage-gate banner.
@@ -117,7 +142,7 @@ It covers all 12 priorities in about 3 seconds: a drift issue opened by the Guar
 
 The repository ships its Kiro setup in `.kiro/`:
 
-- `.kiro/specs/01-*` to `08-*`: eight specifications, each with EARS `requirements.md`, `design.md` and `tasks.md`.
+- `.kiro/specs/01-*` to `09-*`: nine specifications, each with EARS `requirements.md`, `design.md` and `tasks.md`.
 - `.kiro/steering/`: product, architecture, security and coding rules that every Kiro session follows.
 - `.kiro/agents/`: custom development agents `architect`, `backend-engineer` and `qa-security`.
 - `.kiro/hooks/quality-gate.json`: hooks that run pytest, ruff, mypy and `tsc --noEmit`, rerun the isolation canary and ACL checks, and protect `.env` and `tests/baseline/`.
@@ -131,6 +156,8 @@ The repository ships its Kiro setup in `.kiro/`:
 | `GET /api/v1/missions/{id}/passports`, `POST /api/v1/missions/{id}/replay` | Agent Passports and deterministic replay |
 | `GET /api/v1/missions/{id}/guardian`, `.../workforce`, `.../execution` | Guardian alerts and budget, agent sessions, schedule and worktrees |
 | `/api/v1/hub/...`, `/api/v1/issues/...`, `/api/v1/permissions/...` | Capability-enforced hub, Issue Hub and Permission Agent |
+| `GET /api/v1/missions/{id}/graph`, `.../tasks/graph` | Agent Network graph and task dependency graph |
+| `/api/v1/settings/...` | Role settings, models, Hub grants and the audit log (changes need the human owner or Master) |
 | `/api/v1/missions/{id}/architecture`, `.../tasks`, `.../schedule`, `.../qa` | Architect lock, task DAG, scheduling and 5-level QA |
 
 ## Attribution

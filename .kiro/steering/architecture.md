@@ -24,7 +24,8 @@ Consult this file before creating any file, module, package or directory. The la
 5. `/mcp_server/` and `/ui/` call validated `/backend/` endpoints. They never duplicate orchestration or permission logic.
 6. `/backend/settings_engine/` owns per-role settings and role-level hub grants. Settings reach agents only through `FreshAgentLauncher` and the orchestration loops; `/agents/*.json` is never rewritten. Only the Master or the human owner may change settings, grants or permission decisions, and every change is audited.
 7. The Agent Network graph is assembled from existing rows by `/backend/monitoring/network_graph.py`. Nothing in it is stored or seeded.
-8. Task workers add tests only in `/tests/unit/` and `/tests/integration/`. `/tests/baseline/` changes need an approved `TEST_CHANGE` issue.
+8. Every real run goes through `RecordingLauncher` (`/backend/monitoring/run_recorder.py`), which `get_fresh_launcher` wraps around the shared launcher for the request session. It writes the audit row, the immutable passport and the Decimal cost (gateway credits times `usd_per_credit`, else a character-based token estimate) and publishes `graph.node_updated`. The role budget ceiling reads that recorded spend.
+9. Task workers add tests only in `/tests/unit/` and `/tests/integration/`. `/tests/baseline/` changes need an approved `TEST_CHANGE` issue.
 
 ## Design principles
 - The MissionController is stateless: all state lives in the database.
