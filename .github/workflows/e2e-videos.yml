@@ -4,6 +4,11 @@ name: e2e-videos
 # default branch, so merge it first and then dispatch it.
 on:
   workflow_dispatch:
+    inputs:
+      release_video:
+        description: Record at 1920x1080 and publish all-conditions.mp4 to the demo-videos GitHub Release
+        type: boolean
+        default: true
 
 permissions:
   contents: read
@@ -23,6 +28,9 @@ jobs:
     timeout-minutes: 45
     env:
       E2E_PYTHON: python
+      # Docs videos are downscaled to 1280x720 by scripts/e2e_videos.py either way.
+      E2E_VIDEO_WIDTH: ${{ inputs.release_video && '1920' || '1280' }}
+      E2E_VIDEO_HEIGHT: ${{ inputs.release_video && '1080' || '720' }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -60,6 +68,19 @@ jobs:
       - name: Convert videos and build index
         if: ${{ !cancelled() }}
         run: python scripts/e2e_videos.py --sha ${{ github.sha }}
+      - name: Build all-conditions video
+        if: ${{ inputs.release_video && success() }}
+        run: |
+          python scripts/all_conditions_video.py --sha ${{ github.sha }} --out release
+          cp docs/videos/full-walkthrough.mp4 release/full-walkthrough.mp4
+      - name: Upload release assets
+        if: ${{ inputs.release_video && success() }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: release-videos
+          path: release
+          if-no-files-found: error
+          retention-days: 14
       - name: Upload Playwright report
         if: always()
         uses: actions/upload-artifact@v4
@@ -130,3 +151,32 @@ jobs:
           git add docs/videos
           git commit -m "docs: update demo videos"
           git push --force origin "refs/heads/$TARGET_BRANCH"
+
+  # A single moving release named demo-videos: each run replaces the assets and notes.
+  # Runs only when the whole e2e job passed.
+  release:
+    needs: e2e
+    if: ${{ inputs.release_video && needs.e2e.result == 'success' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: write
+    env:
+      GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      TAG: demo-videos
+    steps:
+      - uses: actions/checkout@v4
+      - name: Download release assets
+        uses: actions/download-artifact@v4
+        with:
+          name: release-videos
+          path: release
+      - name: Create or update the release
+        run: |
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release edit "$TAG" --title "Demo videos" --notes-file release/release-notes.md
+          else
+            gh release create "$TAG" --target "$GITHUB_SHA" --title "Demo videos" \
+              --notes-file release/release-notes.md
+          fi
+          gh release upload "$TAG" release/all-conditions.mp4 release/full-walkthrough.mp4 --clobber
