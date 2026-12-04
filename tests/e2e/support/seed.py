@@ -7,7 +7,7 @@ controller, the hub ACL, the Permission Agent review, the Guardian, the architec
 schedulers, a real git worktree worker, the five-level QA pyramid, passports and Time-Machine
 Replay. Only the Kiro gateway is scripted (tests.e2e.support.studio).
 
-The script wipes the run directory first, writes the SQLite database and a scratch git repository
+The script wipes the run directory first, writes the SQLite database and a throwaway git repository
 into it, and records the generated mission ids in ``ids.json`` for the specs.
 """
 
