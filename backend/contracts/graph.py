@@ -19,6 +19,8 @@ Decision = Literal["APPROVE", "DENY", "ALTERNATIVE"]
 
 KNOWLEDGE_HUB_ID = "knowledge_hub"
 ISSUE_HUB_ID = "issue_hub"
+# Run id the dashboard sends when it reads hub zones for a human. It is an observer, not an agent.
+DASHBOARD_RUN_ID = "mission-control-session"
 
 
 def map_run_status(raw: str) -> RunStatus:

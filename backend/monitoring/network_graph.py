@@ -1,6 +1,7 @@
 """Assemble the live Agent Network graph from existing rows. Nothing is stored or invented.
 
-Sources: agent run audits, agent passports (cost, status), hub access audits, permission
+Sources: agent run audits, agent passports (cost, status), hub access audits (agents only,
+the dashboard's own reads are not agents and are left out), permission
 decisions with their logged requests and human resolutions, and Mission Guardian issues.
 
 ``spawned_by`` links: a permission-agent run is spawned by the run that filed the request (both
@@ -19,6 +20,7 @@ from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from backend.contracts.graph import (
+    DASHBOARD_RUN_ID,
     ISSUE_HUB_ID,
     KNOWLEDGE_HUB_ID,
     GraphEdge,
@@ -202,7 +204,10 @@ class MissionGraphAssembler:
                     func.count(HubAccessAuditRow.id),
                     func.max(HubAccessAuditRow.created_at),
                 )
-                .where(HubAccessAuditRow.mission_id == mission_id)
+                .where(
+                    HubAccessAuditRow.mission_id == mission_id,
+                    HubAccessAuditRow.run_id != DASHBOARD_RUN_ID,
+                )
                 .group_by(
                     HubAccessAuditRow.run_id,
                     HubAccessAuditRow.role,

@@ -350,3 +350,23 @@ async def test_stage_gate_action_for_human_and_master_only(tmp_path: Path) -> No
         assert issue.status_code == 201
         blocked = await h.client.post(url, headers=MASTER)
         assert blocked.status_code == 409 and blocked.json()["code"] == "STAGE_GATE_BLOCKED"
+
+
+async def test_dashboard_hub_reads_are_not_drawn_as_agents(tmp_path: Path) -> None:
+    dashboard = {
+        "X-Agent-Id": "mission-control-ui",
+        "X-Agent-Run-Id": "mission-control-session",
+        "X-Agent-Role": "MASTER",
+    }
+    async with network_app(tmp_path) as h:
+        mission = await build_mission(h)
+        base = f"/api/v1/hub/{mission}/artifacts"
+        params = {"zone": "RESEARCH_LIBRARY", "branch_path": "Research/Auth/a.md"}
+        await h.client.post(base, params=params, json={"content": "notes"}, headers=SUB)
+        before = await graph_of(h.client, mission)
+        read = await h.client.get(base, params=params, headers=dashboard)
+        assert read.status_code == 200, read.text
+        after = await graph_of(h.client, mission)
+        assert [n.id for n in after.nodes] == [n.id for n in before.nodes]
+        assert "run:mission-control-session" not in {n.id for n in after.nodes}
+        assert len(edges_of(after, "hub_read")) == len(edges_of(before, "hub_read"))
