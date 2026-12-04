@@ -80,7 +80,7 @@ function upsertEdge(edges: GraphEdge[], payload: Record<string, unknown>): Graph
   const index = edges.findIndex((e) => e.id === edge.id);
   if (index >= 0) {
     const next = edges.slice();
-    next[index] = edge;
+    next[index] = { ...next[index], ...edge } as GraphEdge;
     return next;
   }
   return [...edges, edge];

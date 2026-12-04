@@ -17,7 +17,7 @@ from backend.contracts.permissions import (
 )
 from backend.knowledge_hub import CapabilityACLEngine, PermissionDeniedError
 from backend.monitoring.events import publish_session_event
-from backend.monitoring.network_graph import load_permission_edge
+from backend.monitoring.network_graph import load_permission_edge, permission_edge_event
 from backend.monitoring.run_recorder import RecordingLauncher
 from backend.permissions import PermissionReviewService
 from backend.permissions.human_resolution import PermissionResolutionService
@@ -66,7 +66,7 @@ async def submit_permission_request(
     edge = await load_permission_edge(session, mission_id, record.decision_id)
     if edge is not None:
         await publish_session_event(
-            session, mission_id, "graph.edge_added", edge.model_dump(mode="json")
+            session, mission_id, "graph.edge_added", permission_edge_event(edge)
         )
     return record
 
@@ -123,6 +123,6 @@ async def resolve_decision(
     edge = await load_permission_edge(session, mission_id, decision_id)
     if edge is not None:
         await publish_session_event(
-            session, mission_id, "graph.edge_added", edge.model_dump(mode="json")
+            session, mission_id, "graph.edge_added", permission_edge_event(edge)
         )
     return resolution

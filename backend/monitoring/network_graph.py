@@ -13,6 +13,7 @@ run asked for the spawn.
 
 from datetime import UTC, datetime
 from decimal import Decimal
+from typing import Any
 
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -82,6 +83,12 @@ def permission_edge(
         resolved_by=resolution.resolved_by if resolution else None,
         created_at=decision.created_at,
     )
+
+
+def permission_edge_event(edge: PermissionRequestEdge) -> dict[str, Any]:
+    """Stream payload of a permission edge: no rationale and no resolver id. The stream is not
+    gated, so those fields are only served by the gated graph endpoint."""
+    return edge.model_dump(mode="json", exclude={"rationale", "resolved_by"})
 
 
 async def load_permission_edge(
