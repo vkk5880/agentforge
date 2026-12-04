@@ -54,7 +54,11 @@ class Settings(BaseSettings):
     budget_ceiling_usd: Decimal = Field(default=Decimal("25.00"), ge=0)
     prompt_usd_per_1k: Decimal = Field(default=Decimal("0.003"), ge=0)
     completion_usd_per_1k: Decimal = Field(default=Decimal("0.015"), ge=0)
-    usd_per_credit: Decimal = Field(default=Decimal("0.04"), ge=0)
+    # Operator-set price of one Kiro credit. Unset means no credit pricing: run cost is then
+    # estimated from character counts and tagged as an estimate.
+    usd_per_credit: Decimal | None = Field(default=None, ge=0)
+    # Credential for the human owner (and the Master's own calls). Unset: protected routes refuse.
+    owner_token: SecretStr | None = None
     replay_fixture_path: Path | None = None
 
     @property

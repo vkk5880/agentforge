@@ -16,6 +16,7 @@ from backend.db.models import AgentRunAuditRow, utcnow
 from backend.monitoring.agent_passport import PassportService
 from backend.monitoring.cost_tracker import ModelRateCard
 from backend.monitoring.events import MissionEventBroadcaster, publish_session_event
+from backend.settings_engine.reader import role_spend
 
 if TYPE_CHECKING:
     from backend.agent_runtime import FreshAgentLauncher, RoleManifest
@@ -63,11 +64,15 @@ class RunRecorder:
     """Writes the records of one finished run into the request session."""
 
     def __init__(
-        self, session: AsyncSession, rate_card: ModelRateCard, usd_per_credit: Decimal
+        self, session: AsyncSession, rate_card: ModelRateCard, usd_per_credit: Decimal | None
     ) -> None:
         self._session = session
         self._rate_card = rate_card
         self._usd_per_credit = usd_per_credit
+
+    async def role_spend_usd(self, mission_id: str, role: str) -> Decimal:
+        """Role spend read through the request session, so earlier runs of this request count."""
+        return await role_spend(self._session, mission_id, role)
 
     async def record(
         self,
@@ -87,7 +92,7 @@ class RunRecorder:
         prompt_tokens = 0
         completion_tokens = 0
         cost: Decimal | None = None
-        if result.credits is not None:
+        if result.credits is not None and self._usd_per_credit is not None:
             cost = result.credits * self._usd_per_credit
             basis = COST_FROM_CREDITS
         else:
@@ -133,6 +138,8 @@ class RecordingLauncher:
         self, packet: AgentTaskPacket, output_model: type[BaseModel] | None = None
     ) -> AgentExecutionResult:
         started_at = utcnow()
-        result = await self._inner.launch_fresh_agent(packet, output_model)
+        result = await self._inner.launch_fresh_agent(
+            packet, output_model, spend_reader=self._recorder.role_spend_usd
+        )
         await self._recorder.record(packet, result, started_at, utcnow())
         return result

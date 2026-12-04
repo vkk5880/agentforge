@@ -90,9 +90,12 @@ class AuditedLauncher:
         return self._inner.gateway
 
     async def launch_fresh_agent(
-        self, packet: AgentTaskPacket, output_model: type[BaseModel] | None = None
+        self,
+        packet: AgentTaskPacket,
+        output_model: type[BaseModel] | None = None,
+        **options: Any,
     ) -> AgentExecutionResult:
-        result = await self._inner.launch_fresh_agent(packet, output_model)
+        result = await self._inner.launch_fresh_agent(packet, output_model, **options)
         self.calls.append((packet, result))
         return result
 

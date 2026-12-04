@@ -1,6 +1,8 @@
 """The single entry point for running a disposable, fresh-session Kiro Crew agent."""
 
 import re
+from collections.abc import Awaitable, Callable
+from decimal import Decimal
 from pathlib import Path
 from typing import Literal
 
@@ -101,15 +103,22 @@ class FreshAgentLauncher:
         return load_role_manifest(self._agents_dir, role)
 
     async def launch_fresh_agent(
-        self, packet: AgentTaskPacket, output_model: type[BaseModel] | None = None
+        self,
+        packet: AgentTaskPacket,
+        output_model: type[BaseModel] | None = None,
+        *,
+        spend_reader: Callable[[str, str], Awaitable[Decimal]] | None = None,
     ) -> AgentExecutionResult:
+        """Run one fresh agent. `spend_reader` replaces the committed-spend lookup so a caller
+        holding an open transaction can count runs it has recorded but not yet committed."""
         manifest = self.load_manifest(packet.agent_role)
         envelope = self._firewall.build_envelope(packet)
         model: str | None = None
         timeout_seconds: float | None = None
         if self._settings is not None:
             effective = await self._settings.effective(manifest.role)
-            spent = await self._settings.role_spend_usd(packet.mission_id, manifest.role)
+            read_spend = spend_reader or self._settings.role_spend_usd
+            spent = await read_spend(packet.mission_id, manifest.role)
             if spent >= effective.budget_ceiling_usd:
                 raise RoleBudgetExceededError(manifest.role, spent, effective.budget_ceiling_usd)
             model, timeout_seconds = effective.model, effective.timeout_seconds
