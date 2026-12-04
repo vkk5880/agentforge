@@ -12,6 +12,7 @@ PIDS=()
 
 log() { printf '[live] %s\n' "$*"; }
 die() { printf '[live] error: %s\n' "$*" >&2; exit 1; }
+warn() { printf '[live] WARNING: %s\n' "$*" >&2; }
 
 cleanup() {
   trap - EXIT INT TERM
@@ -117,6 +118,7 @@ owner_token="$("$PYTHON" -c 'import secrets; print(secrets.token_urlsafe(32))')"
 # container's own interface; forwarded ports are private to the signed-in user by default.
 if [[ -n "${CODESPACES:-}" ]]; then
   UI_HOST="0.0.0.0"
+  warn "Codespaces: keep port ${UI_PORT} set to Private in the Ports tab. The dev proxy adds the owner token, so anyone who can open that port acts as the owner."
 else
   UI_HOST="127.0.0.1"
 fi
