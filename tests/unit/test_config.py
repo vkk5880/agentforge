@@ -31,7 +31,9 @@ def test_sync_dsn_rejected(url: str, monkeypatch: pytest.MonkeyPatch) -> None:
 
 
 def test_postgres_async_ok(monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setenv("AGENTFORGE_DATABASE_URL", "postgresql+asyncpg://user:pass@localhost:5432/kc")
+    monkeypatch.setenv(
+        "AGENTFORGE_DATABASE_URL", "postgresql+asyncpg://user:pass@localhost:5432/kc"
+    )
     get_settings.cache_clear()
     assert get_settings().database_url.startswith("postgresql+asyncpg://")
     get_settings.cache_clear()

@@ -36,7 +36,11 @@ async def engine() -> AsyncIterator[AsyncEngine]:
 
 def mission(mid: str = "m1") -> MissionRow:
     return MissionRow(
-        mission_id=mid, title="t", raw_request="r", constraints_json=[], stage="DRAFT",
+        mission_id=mid,
+        title="t",
+        raw_request="r",
+        constraints_json=[],
+        stage="DRAFT",
         clarification_round=0,
     )
 
