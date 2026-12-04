@@ -34,6 +34,7 @@ class FakeKiroCrew:
         self.token_ttl = token_ttl
         self.tokens: set[str] = set()
         self.token_exchanges = 0
+        self.registrations: list[dict[str, Any]] = []
         self.spawn_bodies: list[dict[str, Any]] = []
         self.spawn_log: list[tuple[str, dict[str, Any]]] = []
         self.requested_paths: list[tuple[str, str]] = []
@@ -82,6 +83,24 @@ class FakeKiroCrew:
         @app.get("/health")
         async def health() -> dict[str, str]:
             return {"status": "ok"}
+
+        @app.post("/api/apps/register")
+        async def register(request: Request) -> JSONResponse:
+            """Self-managed registration: the response carries the stored app secret."""
+            self.requested_paths.append(("POST", request.url.path))
+            body = await request.json()
+            if not isinstance(body, dict) or not all(
+                body.get(key) for key in ("name", "version", "displayName")
+            ):
+                return JSONResponse(
+                    {"error": "name, version, and displayName are required"}, status_code=400
+                )
+            self.registrations.append(body)
+            if body["name"] != self.app_name:
+                return JSONResponse({"error": "unexpected app name"}, status_code=400)
+            return JSONResponse(
+                {"ok": True, "name": body["name"], "secret": self.secret}, status_code=201
+            )
 
         @app.post("/api/apps/{name}/token")
         async def token(name: str, request: Request) -> JSONResponse:

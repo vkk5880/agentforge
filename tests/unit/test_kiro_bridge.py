@@ -279,6 +279,32 @@ async def test_origin_proof_match_allows_exchange() -> None:
     assert fake.token_exchanges == 1
 
 
+async def test_self_managed_flow_registers_then_exchanges_without_origin_proof() -> None:
+    """A self-managed backend gets its secret from POST /api/apps/register and has no proof."""
+    fake = FakeKiroCrew(_output)
+    async with httpx.AsyncClient(
+        transport=httpx.ASGITransport(app=fake.app), base_url=ORIGIN
+    ) as http:
+        incomplete = await http.post("/api/apps/register", json={"name": "agentforge"})
+        first = await http.post(
+            "/api/apps/register",
+            json={"name": "agentforge", "version": "0.1.0", "displayName": "AgentForge"},
+        )
+        again = await http.post(
+            "/api/apps/register",
+            json={"name": "agentforge", "version": "0.1.0", "displayName": "AgentForge"},
+        )
+    assert incomplete.status_code == 400
+    assert first.status_code == 201 and again.status_code == 201
+    secret = first.json()["secret"]
+    assert secret == again.json()["secret"]
+    client = _client(fake, secret=secret, origin_proof=None)
+    raw = await client.spawn_run(_request())
+    await client.terminate_session(raw.session_id)
+    await client.aclose()
+    assert fake.token_exchanges == 1
+
+
 async def test_origin_proof_mismatch_never_sends_the_secret() -> None:
     fake = FakeKiroCrew(_output)
     client = _client(fake, origin_proof="0" * 64)
