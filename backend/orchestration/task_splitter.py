@@ -571,21 +571,22 @@ class TaskDAGBuilder:
         )
         return dag
 
-    async def load_latest_dag(self, mission_id: str) -> list[ImplementationTaskNode]:
-        """Tasks of the newest DAG with their persisted statuses (empty when none exists)."""
-        newest = await self._session.scalar(
-            select(MissionTaskRow.dag_id)
-            .where(MissionTaskRow.mission_id == mission_id)
-            .order_by(MissionTaskRow.id.desc())
-            .limit(1)
-        )
-        if newest is None:
-            return []
-        return await load_dag_tasks(self._session, mission_id, newest)
-
 
 class TaskSplitScopeError(Exception):
     """A split fixer returned tasks outside the failed subtree."""
+
+
+async def load_latest_dag_tasks(
+    session: AsyncSession, mission_id: str
+) -> list[ImplementationTaskNode]:
+    """Tasks of the newest DAG with their persisted statuses (empty when none exists)."""
+    newest = await session.scalar(
+        select(MissionTaskRow.dag_id)
+        .where(MissionTaskRow.mission_id == mission_id)
+        .order_by(MissionTaskRow.id.desc())
+        .limit(1)
+    )
+    return [] if newest is None else await load_dag_tasks(session, mission_id, newest)
 
 
 async def load_dag_tasks(
@@ -612,4 +613,5 @@ __all__ = [
     "TaskSplitScopeError",
     "VerifiedTaskDAG",
     "load_dag_tasks",
+    "load_latest_dag_tasks",
 ]

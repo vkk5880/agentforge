@@ -188,6 +188,17 @@ def parse_status_paths(porcelain_z: str) -> list[str]:
     return paths
 
 
+async def load_worker_results(
+    session: AsyncSession, mission_id: str
+) -> list[WorkerExecutionResult]:
+    rows = await session.scalars(
+        select(WorktreeLeaseRow)
+        .where(WorktreeLeaseRow.mission_id == mission_id)
+        .order_by(WorktreeLeaseRow.created_at, WorktreeLeaseRow.lease_id)
+    )
+    return [WorkerExecutionResult.model_validate(r.result_json) for r in rows if r.result_json]
+
+
 class WorktreeWorkerAllocator:
     def __init__(
         self,
@@ -309,12 +320,7 @@ class WorktreeWorkerAllocator:
         )
 
     async def list_results(self, mission_id: str) -> list[WorkerExecutionResult]:
-        rows = await self._session.scalars(
-            select(WorktreeLeaseRow)
-            .where(WorktreeLeaseRow.mission_id == mission_id)
-            .order_by(WorktreeLeaseRow.created_at, WorktreeLeaseRow.lease_id)
-        )
-        return [WorkerExecutionResult.model_validate(r.result_json) for r in rows if r.result_json]
+        return await load_worker_results(self._session, mission_id)
 
     # --- worker execution -----------------------------------------------------------------
 
@@ -529,4 +535,5 @@ __all__ = [
     "WorktreeLease",
     "WorktreeLeaseRow",
     "WorktreeWorkerAllocator",
+    "load_worker_results",
 ]

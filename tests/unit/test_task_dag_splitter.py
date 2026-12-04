@@ -20,6 +20,7 @@ from backend.orchestration import (
     TaskSplitEscalationError,
 )
 from backend.orchestration.dependency_graph import DuplicateTaskError
+from backend.orchestration.task_splitter import load_latest_dag_tasks
 from tests.fixtures.m4_seed import (
     MID,
     PASS_REPORT,
@@ -404,7 +405,7 @@ async def test_new_dag_supersedes_the_previous_one(session: AsyncSession) -> Non
     second = await builder.split_and_verify_dag(MID, await verified_plan(session, MID, lock))
     statuses = {(r.dag_id, r.status) for r in (await session.scalars(select(MissionTaskRow))).all()}
     assert statuses == {(first.dag_id, "SUPERSEDED"), (second.dag_id, "PENDING")}
-    assert [t.task_id for t in await builder.load_latest_dag(MID)] == [
+    assert [t.task_id for t in await load_latest_dag_tasks(session, MID)] == [
         t.task_id for t in second.tasks
     ]
 

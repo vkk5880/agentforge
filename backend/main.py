@@ -7,9 +7,16 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
 from backend.agent_runtime import HttpKiroGatewayClient
-from backend.api import hub_router, issues_router, missions_router, permissions_router
+from backend.api import (
+    hub_router,
+    issues_router,
+    missions_router,
+    permissions_router,
+    tasks_router,
+)
 from backend.api.common import register_governance_error_handlers
 from backend.api.missions import register_error_handlers
+from backend.api.tasks import register_task_error_handlers
 from backend.config import Settings, get_settings
 from backend.db import (
     configure_session_factory,
@@ -58,10 +65,12 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     )
     register_error_handlers(app)
     register_governance_error_handlers(app)
+    register_task_error_handlers(app)
     app.include_router(missions_router)
     app.include_router(hub_router)
     app.include_router(issues_router)
     app.include_router(permissions_router)
+    app.include_router(tasks_router)
 
     @app.get("/api/v1/health")
     async def health() -> dict[str, str]:
