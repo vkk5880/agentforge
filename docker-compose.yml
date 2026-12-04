@@ -1,0 +1,97 @@
+# One-command judge stack: `docker compose up`.
+# Backend on :8000, Mission Control UI on :5173. SQLite lives in the agentforge-data volume.
+# Add `--profile postgres` and point AGENTFORGE_DATABASE_URL at the postgres service to use it.
+# Every variable has a default that matches .env.example; no credentials are required.
+
+name: agentforge
+
+services:
+  agentforge-backend:
+    image: python:3.11.13-slim-bookworm
+    working_dir: /app
+    volumes:
+      - .:/app:ro
+      - agentforge-data:/data
+    environment:
+      AGENTFORGE_APP_ENV: ${AGENTFORGE_APP_ENV:-development}
+      AGENTFORGE_DATABASE_URL: ${AGENTFORGE_DATABASE_URL:-sqlite+aiosqlite:////data/agentforge.db}
+      AGENTFORGE_KIRO_GATEWAY_URL: ${AGENTFORGE_KIRO_GATEWAY_URL:-http://host.docker.internal:8787}
+      AGENTFORGE_KIRO_GATEWAY_TIMEOUT_SECONDS: ${AGENTFORGE_KIRO_GATEWAY_TIMEOUT_SECONDS:-120}
+      AGENTFORGE_AGENTS_DIR: /app/agents
+      AGENTFORGE_DATA_DIR: /data
+      AGENTFORGE_WORKTREE_ROOT: /data/worktrees
+      AGENTFORGE_MAX_CLARIFICATION_ROUNDS: ${AGENTFORGE_MAX_CLARIFICATION_ROUNDS:-3}
+      AGENTFORGE_SSE_HEARTBEAT_SECONDS: ${AGENTFORGE_SSE_HEARTBEAT_SECONDS:-15}
+      AGENTFORGE_BUDGET_CEILING_USD: ${AGENTFORGE_BUDGET_CEILING_USD:-25.00}
+      AGENTFORGE_PROMPT_USD_PER_1K: ${AGENTFORGE_PROMPT_USD_PER_1K:-0.003}
+      AGENTFORGE_COMPLETION_USD_PER_1K: ${AGENTFORGE_COMPLETION_USD_PER_1K:-0.015}
+      AGENTFORGE_REPLAY_FIXTURE_PATH: ${AGENTFORGE_REPLAY_FIXTURE_PATH:-/app/tests/fixtures/demo_missions.json}
+      PYTHONDONTWRITEBYTECODE: "1"
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    ports:
+      - "8000:8000"
+    command:
+      - sh
+      - -c
+      - >-
+        apt-get update && apt-get install -y --no-install-recommends git &&
+        pip install --no-cache-dir -r requirements.txt &&
+        exec uvicorn backend.main:app --host 0.0.0.0 --port 8000
+    healthcheck:
+      test:
+        - CMD
+        - python
+        - -c
+        - "import urllib.request; urllib.request.urlopen('http://localhost:8000/api/v1/health', timeout=3)"
+      interval: 10s
+      timeout: 5s
+      retries: 30
+      start_period: 90s
+
+  agentforge-ui:
+    image: node:22.12.0-bookworm-slim
+    working_dir: /app/ui
+    volumes:
+      - ./ui:/app/ui
+    environment:
+      AGENTFORGE_BACKEND_URL: http://agentforge-backend:8000
+    depends_on:
+      agentforge-backend:
+        condition: service_healthy
+    ports:
+      - "5173:5173"
+    command:
+      - sh
+      - -c
+      - npm ci && exec npx vite --host 0.0.0.0 --port 5173
+    healthcheck:
+      test:
+        - CMD
+        - node
+        - -e
+        - "fetch('http://localhost:5173/').then((r) => process.exit(r.ok ? 0 : 1)).catch(() => process.exit(1))"
+      interval: 10s
+      timeout: 5s
+      retries: 30
+      start_period: 60s
+
+  postgres:
+    image: postgres:16.9-alpine
+    profiles:
+      - postgres
+    environment:
+      POSTGRES_DB: ${AGENTFORGE_POSTGRES_DB:-agentforge}
+      POSTGRES_USER: ${AGENTFORGE_POSTGRES_USER:-agentforge}
+      POSTGRES_PASSWORD: ${AGENTFORGE_POSTGRES_PASSWORD:-agentforge-local-only}
+    volumes:
+      - agentforge-postgres:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+volumes:
+  agentforge-data:
+  agentforge-postgres:
