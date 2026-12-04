@@ -27,6 +27,7 @@ from backend.research_engine import (
 from backend.research_engine._common import ImplementationDecisionError, scoped_access
 from backend.research_engine.broad_researcher import BROAD_REPORT_PATH
 from tests.fixtures.fake_gateway import RecordingGateway
+from tests.fixtures.manifest_view import manifest_view
 from tests.fixtures.research_seed import make_charter
 from tests.fixtures.scripted_launcher import ScriptedLauncher, mode_of
 
@@ -122,7 +123,7 @@ def test_sanitizer_property_removes_injected_override(prefix: str, suffix: str) 
 
 
 def test_researcher_manifest_is_fresh_and_read_only() -> None:
-    data = json.loads((AGENTS / "researcher.json").read_text())
+    data = manifest_view(AGENTS, "researcher")
     assert data["role"] == "researcher" and data["executionMode"] == "one_shot_fresh"
     assert data["contextPolicy"] == dict.fromkeys(FLAGS, False)
     assert data["allowSessionContinuation"] is False

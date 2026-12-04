@@ -7,7 +7,7 @@ import pytest
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from backend.agent_runtime import RoleManifest
+from backend.agent_runtime import load_role_manifest
 from backend.architect import ArchitectAuthorityService
 from backend.contracts.architecture import (
     ArchitectureReviewVerdict,
@@ -347,7 +347,7 @@ async def test_unknown_task_in_wave_is_rejected(session: AsyncSession, tmp_path:
 
 
 def test_implementer_manifest_is_fresh_and_scoped() -> None:
-    manifest = RoleManifest.model_validate_json((AGENTS / "implementer.json").read_text())
+    manifest = load_role_manifest(AGENTS, "implementer")
     assert manifest.role == "implementer" and manifest.allow_session_continuation is False
     assert not any(manifest.context_policy.model_dump().values())
     assert "tests/baseline" in manifest.system_instructions

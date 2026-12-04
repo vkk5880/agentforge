@@ -6,7 +6,7 @@ import pytest
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from backend.agent_runtime import RoleManifest
+from backend.agent_runtime import load_role_manifest
 from backend.architect import ArchitectAuthorityService, ReplanDirective
 from backend.contracts.architecture import (
     ArchitectureLockRecord,
@@ -311,9 +311,7 @@ async def test_max_retries_must_be_positive(session: AsyncSession) -> None:
 
 
 def test_planner_manifest_validates() -> None:
-    manifest = RoleManifest.model_validate_json(
-        (AGENTS / "implementation-planner.json").read_text()
-    )
+    manifest = load_role_manifest(AGENTS, "implementation-planner")
     assert manifest.role == "implementation-planner"
     assert manifest.allow_session_continuation is False
     assert not any(manifest.context_policy.model_dump().values())

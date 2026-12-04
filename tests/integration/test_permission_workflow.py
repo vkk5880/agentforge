@@ -22,6 +22,7 @@ from backend.knowledge_hub import (
 )
 from backend.permissions import PermissionReviewService
 from tests.fixtures.fake_gateway import RecordingGateway
+from tests.fixtures.manifest_view import manifest_view
 
 AGENTS = Path(__file__).resolve().parents[2] / "agents"
 M = "m1"
@@ -89,7 +90,7 @@ def service(
 
 
 def test_manifest_declares_boundaries_schema_and_fresh_flags() -> None:
-    data = json.loads((AGENTS / "permission-agent.json").read_text(encoding="utf-8"))
+    data = manifest_view(AGENTS, "permission-agent")
     assert data["role"] == "permission-agent" and data["executionMode"] == "one_shot_fresh"
     assert data["contextPolicy"] == dict.fromkeys(
         ("include_memory", "include_lessons", "include_project", "keep"), False

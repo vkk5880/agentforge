@@ -12,7 +12,7 @@ import httpx
 import pytest
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
-from backend.agent_runtime import RoleManifest
+from backend.agent_runtime import load_role_manifest
 from backend.api.missions import get_fresh_launcher
 from backend.config import Settings
 from backend.contracts.architecture import StaleArchitectureVersionError
@@ -394,17 +394,10 @@ def test_m4_routes_are_registered() -> None:
 @pytest.mark.parametrize("role", M4_ROLES)
 def test_all_ten_m4_role_manifests_are_strict_fresh_roles(role: str) -> None:
     path = AGENTS / f"{role}.json"
-    manifest = RoleManifest.model_validate_json(path.read_text())
+    manifest = load_role_manifest(AGENTS, role)
     assert manifest.role == role
     assert manifest.execution_mode == "one_shot_fresh"
     assert manifest.allow_session_continuation is False
     assert not any(manifest.context_policy.model_dump().values())
     assert "untrusted" in manifest.system_instructions.lower()
-    assert set(json.loads(path.read_text())) == {
-        "role",
-        "displayName",
-        "executionMode",
-        "systemInstructions",
-        "contextPolicy",
-        "allowSessionContinuation",
-    }
+    assert set(json.loads(path.read_text())) == {"name", "model", "description", "prompt", "tools"}

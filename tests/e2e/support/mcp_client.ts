@@ -1,7 +1,7 @@
 import { spawn, type ChildProcessWithoutNullStreams } from "node:child_process";
 import path from "node:path";
 
-import { GATEWAY_URL, ROOT, RUN_DIR } from "./env";
+import { GATEWAY_URL, KIRO_APP_NAME, KIRO_APP_SECRET, ROOT, RUN_DIR } from "./env";
 
 interface JsonRpcMessage {
   jsonrpc: "2.0";
@@ -42,6 +42,8 @@ export class McpClient {
         PYTHONPATH: ROOT,
         AGENTFORGE_DATABASE_URL: `sqlite+aiosqlite:///${path.join(RUN_DIR, "agentforge.db")}`,
         AGENTFORGE_KIRO_GATEWAY_URL: GATEWAY_URL,
+        KIROCREW_APP_NAME: KIRO_APP_NAME,
+        KIROCREW_PROXY_SECRET: KIRO_APP_SECRET,
         AGENTFORGE_REPO_ROOT: path.join(RUN_DIR, "repo"),
       },
     });

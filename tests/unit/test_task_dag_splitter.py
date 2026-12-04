@@ -8,7 +8,7 @@ from hypothesis import strategies as st
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from backend.agent_runtime import RoleManifest
+from backend.agent_runtime import load_role_manifest
 from backend.contracts.issues import IssueType
 from backend.db.models import MissionTaskRow
 from backend.issue_hub import IssueHubRepository
@@ -411,7 +411,7 @@ async def test_new_dag_supersedes_the_previous_one(session: AsyncSession) -> Non
 
 
 def test_task_splitter_manifest_validates() -> None:
-    manifest = RoleManifest.model_validate_json((AGENTS / "task-splitter.json").read_text())
+    manifest = load_role_manifest(AGENTS, "task-splitter")
     assert manifest.role == "task-splitter" and manifest.allow_session_continuation is False
     text = manifest.system_instructions
     for field in ("task_id", "group_id", "owned_paths", "read_scopes", "depends_on"):

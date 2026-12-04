@@ -24,6 +24,7 @@ from backend.monitoring import (
     MissionGuardianMonitor,
 )
 from backend.permissions.policy_enforcer import PermissionDecisionRow
+from tests.fixtures.manifest_view import manifest_view
 from tests.fixtures.scripted_launcher import ScriptedLauncher
 
 MID = "mission-1"
@@ -73,7 +74,7 @@ def _confirm_all(packet: Any) -> dict[str, Any]:
 
 
 def test_manifest_is_fresh_and_monitor_only() -> None:
-    data = json.loads((AGENTS / "mission-guardian.json").read_text())
+    data = manifest_view(AGENTS, "mission-guardian")
     assert data["contextPolicy"] == {
         "include_memory": False,
         "include_lessons": False,

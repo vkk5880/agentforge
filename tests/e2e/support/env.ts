@@ -3,16 +3,20 @@ import path from "node:path";
 
 /** Repository root (tests/e2e/support -> repository). */
 export const ROOT = path.resolve(__dirname, "..", "..", "..");
-/** Scratch directory the seed script wipes and refills on every run. */
+/** Working directory the seed script wipes and refills on every run. */
 export const RUN_DIR = path.resolve(__dirname, "..", ".run");
 
-export const GATEWAY_PORT = 8787;
+export const GATEWAY_PORT = 5476;
 export const BACKEND_PORT = 8000;
 export const UI_PORT = 5173;
 
 export const GATEWAY_URL = `http://127.0.0.1:${GATEWAY_PORT}`;
 export const API_URL = `http://127.0.0.1:${BACKEND_PORT}`;
 export const UI_URL = `http://127.0.0.1:${UI_PORT}`;
+
+/** App credentials shared by the scripted gateway and the backend under test. */
+export const KIRO_APP_NAME = "agentforge";
+export const KIRO_APP_SECRET = "e2e-app-secret";
 
 export const FIXTURE_ID = "demo-ecommerce-patchpilot";
 

@@ -7,7 +7,7 @@ from hypothesis import strategies as st
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from backend.agent_runtime import RoleManifest
+from backend.agent_runtime import load_role_manifest
 from backend.contracts.architecture import StaleArchitectureVersionError
 from backend.contracts.issues import IssueType
 from backend.issue_hub import IssueHubRepository
@@ -262,6 +262,6 @@ async def test_stale_architecture_blocks_scheduling_and_nothing_pending_needs_no
 
 
 def test_scheduler_manifest_validates() -> None:
-    manifest = RoleManifest.model_validate_json((AGENTS / "ai-scheduler.json").read_text())
+    manifest = load_role_manifest(AGENTS, "ai-scheduler")
     assert manifest.role == "ai-scheduler" and manifest.allow_session_continuation is False
     assert not any(manifest.context_policy.model_dump().values())

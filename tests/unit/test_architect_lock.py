@@ -6,7 +6,7 @@ import pytest
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from backend.agent_runtime import RoleManifest
+from backend.agent_runtime import load_role_manifest
 from backend.architect import (
     ArchitectAuthorityService,
     ArchitectureLockRow,
@@ -23,6 +23,7 @@ from backend.contracts.issues import IssueType
 from backend.issue_hub import IssueHubRepository
 from backend.knowledge_hub import KnowledgeHubRepository, SummaryNoteService
 from tests.fixtures.m4_seed import MID, architect_handler, seed_research, spec_payload
+from tests.fixtures.manifest_view import manifest_view
 from tests.fixtures.scripted_launcher import ScriptedLauncher
 
 AGENTS = Path(__file__).resolve().parents[2] / "agents"
@@ -135,10 +136,10 @@ async def test_lock_version_refuses_failed_review_and_supersedes_atomically(
 
 
 def test_architect_manifest_is_a_fresh_one_shot_role() -> None:
-    manifest = RoleManifest.model_validate_json((AGENTS / "architect.json").read_text())
+    manifest = load_role_manifest(AGENTS, "architect")
     assert manifest.role == "architect"
     assert manifest.execution_mode == "one_shot_fresh"
     assert manifest.allow_session_continuation is False
     assert not any(manifest.context_policy.model_dump().values())
-    data: dict[str, Any] = json.loads((AGENTS / "architect.json").read_text())
+    data: dict[str, Any] = manifest_view(AGENTS, "architect")
     assert data["contextPolicy"]["keep"] is False

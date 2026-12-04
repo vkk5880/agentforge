@@ -6,7 +6,7 @@ import pytest
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from backend.agent_runtime import RoleManifest
+from backend.agent_runtime import load_role_manifest
 from backend.contracts.issues import IssueCreate, IssueType
 from backend.db.models import MissionTaskRow
 from backend.issue_hub import IssueHubRepository
@@ -350,10 +350,10 @@ async def test_missing_task_definitions_fail_loudly(session: AsyncSession, tmp_p
 @pytest.mark.parametrize("role", QA_ROLES)
 def test_qa_manifests_are_fresh_and_report_only(role: str) -> None:
     path = AGENTS / f"{role}.json"
-    manifest = RoleManifest.model_validate_json(path.read_text())
+    manifest = load_role_manifest(AGENTS, role)
     assert manifest.role == role and manifest.allow_session_continuation is False
     assert not any(manifest.context_policy.model_dump().values())
     text = manifest.system_instructions.lower()
     assert "read-only" in text and "report-only" in text and "never edit" in text
     data: dict[str, Any] = json.loads(path.read_text())
-    assert "passed" in data["systemInstructions"] and "findings" in data["systemInstructions"]
+    assert "passed" in data["prompt"] and "findings" in data["prompt"]

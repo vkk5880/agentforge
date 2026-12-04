@@ -35,6 +35,7 @@ from backend.research_engine.submaster import (
     BranchSplitRejectedError,
     SubmasterCoordinator,
 )
+from tests.fixtures.manifest_view import manifest_view
 from tests.fixtures.research_seed import seed_charter
 from tests.fixtures.scripted_launcher import ScriptedLauncher, mode_of
 
@@ -95,7 +96,7 @@ def node(raw: dict[str, Any]) -> ResearchGroupNode:
 
 
 def test_manifest_enforces_decomposition_rules() -> None:
-    data = json.loads((AGENTS / "research-splitter.json").read_text())
+    data = manifest_view(AGENTS, "research-splitter")
     assert data["role"] == "research-splitter" and data["executionMode"] == "one_shot_fresh"
     assert data["contextPolicy"] == dict.fromkeys(FLAGS, False)
     assert data["allowSessionContinuation"] is False
