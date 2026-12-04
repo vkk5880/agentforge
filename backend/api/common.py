@@ -1,0 +1,160 @@
+"""Shared caller identity, capability enforcement and governance error mapping."""
+
+from typing import Annotated, Any
+
+from fastapi import Depends, FastAPI, Header, Request, status
+from fastapi.responses import JSONResponse
+from pydantic import BaseModel, ConfigDict
+from sqlalchemy import select
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from backend.contracts.permissions import (
+    AccessAction,
+    AccessCheckDecision,
+    AccessCheckRequest,
+    AgentRole,
+    HubZone,
+)
+from backend.db import get_db_session
+from backend.db.models import MissionRow
+from backend.issue_hub import (
+    IllegalIssueTransitionError,
+    IssueAuthorityError,
+    IssueNotFoundError,
+    SelfResolutionForbiddenError,
+    StageGateBlockedError,
+)
+from backend.knowledge_hub import (
+    CapabilityACLEngine,
+    PermissionDeniedError,
+    RequestAlreadyClaimedError,
+    RequestNotFoundError,
+    RequestOwnershipError,
+)
+from backend.mission_engine import MissionNotFoundError
+from backend.permissions import SensitivePolicyViolationError
+
+Session = Annotated[AsyncSession, Depends(get_db_session)]
+
+
+class AgentIdentity(BaseModel):
+    model_config = ConfigDict(frozen=True)
+
+    agent_id: str
+    run_id: str
+    role: AgentRole
+    assigned_branch: str | None = None
+    task_id: str | None = None
+
+
+def get_identity(
+    x_agent_id: Annotated[str, Header(min_length=1)],
+    x_agent_run_id: Annotated[str, Header(min_length=1)],
+    x_agent_role: Annotated[AgentRole, Header()],
+    x_assigned_branch: Annotated[str | None, Header()] = None,
+    x_task_id: Annotated[str | None, Header()] = None,
+) -> AgentIdentity:
+    return AgentIdentity(
+        agent_id=x_agent_id,
+        run_id=x_agent_run_id,
+        role=x_agent_role,
+        assigned_branch=x_assigned_branch,
+        task_id=x_task_id,
+    )
+
+
+Identity = Annotated[AgentIdentity, Depends(get_identity)]
+
+
+async def require_mission(mission_id: str, session: Session) -> str:
+    found = await session.scalar(
+        select(MissionRow.mission_id).where(MissionRow.mission_id == mission_id)
+    )
+    if found is None:
+        raise MissionNotFoundError(mission_id)
+    return mission_id
+
+
+MissionId = Annotated[str, Depends(require_mission)]
+
+
+def require_role(identity: AgentIdentity, *roles: AgentRole) -> None:
+    if identity.role not in roles:
+        allowed = ", ".join(r.value for r in roles)
+        raise PermissionDeniedError(
+            AccessCheckDecision(
+                allowed=False,
+                matched_rule="role_required",
+                denial_reason=(
+                    f"{identity.role.value} may not perform this action; requires {allowed}"
+                ),
+            )
+        )
+
+
+async def enforce_hub_access(
+    session: AsyncSession,
+    mission_id: str,
+    identity: AgentIdentity,
+    action: AccessAction,
+    zone: HubZone,
+    branch_path: str,
+) -> None:
+    await CapabilityACLEngine(session).enforce_access(
+        AccessCheckRequest(
+            mission_id=mission_id,
+            agent_id=identity.agent_id,
+            agent_run_id=identity.run_id,
+            role=identity.role,
+            action=action,
+            zone=zone,
+            branch_path=branch_path,
+            assigned_branch=identity.assigned_branch,
+            task_id=identity.task_id,
+        )
+    )
+
+
+def register_governance_error_handlers(app: FastAPI) -> None:
+    def _handler(code: int, label: str) -> Any:
+        async def handle(_: Request, exc: Exception) -> Any:
+            return JSONResponse(status_code=code, content={"detail": str(exc), "code": label})
+
+        return handle
+
+    async def gate_blocked(_: Request, exc: Exception) -> Any:
+        assert isinstance(exc, StageGateBlockedError)
+        ev = exc.evaluation
+        return JSONResponse(
+            status_code=status.HTTP_409_CONFLICT,
+            content={
+                "detail": ev.summary,
+                "code": "STAGE_GATE_BLOCKED",
+                "blocking_issue_ids": ev.blocking_issue_ids,
+                "unverified_fixed_ids": ev.unverified_fixed_ids,
+                "undecided_optional_ids": ev.undecided_optional_ids,
+                "requires_user_approval_ids": ev.requires_user_approval_ids,
+            },
+        )
+
+    forbidden = status.HTTP_403_FORBIDDEN
+    conflict = status.HTTP_409_CONFLICT
+    not_found = status.HTTP_404_NOT_FOUND
+    app.add_exception_handler(PermissionDeniedError, _handler(forbidden, "PERMISSION_DENIED"))
+    app.add_exception_handler(
+        SensitivePolicyViolationError, _handler(forbidden, "SENSITIVE_POLICY_VIOLATION")
+    )
+    app.add_exception_handler(IssueAuthorityError, _handler(forbidden, "MASTER_REQUIRED"))
+    app.add_exception_handler(RequestOwnershipError, _handler(forbidden, "NOT_REQUEST_OWNER"))
+    app.add_exception_handler(
+        RequestAlreadyClaimedError, _handler(conflict, "REQUEST_ALREADY_CLAIMED")
+    )
+    app.add_exception_handler(
+        IllegalIssueTransitionError, _handler(conflict, "ILLEGAL_ISSUE_TRANSITION")
+    )
+    app.add_exception_handler(
+        SelfResolutionForbiddenError, _handler(conflict, "SELF_RESOLUTION_FORBIDDEN")
+    )
+    app.add_exception_handler(StageGateBlockedError, gate_blocked)
+    app.add_exception_handler(IssueNotFoundError, _handler(not_found, "ISSUE_NOT_FOUND"))
+    app.add_exception_handler(RequestNotFoundError, _handler(not_found, "REQUEST_NOT_FOUND"))
