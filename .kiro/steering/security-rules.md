@@ -7,7 +7,7 @@ inclusion: always
 ## The 10 mandatory rules
 1. Enforce permissions and capability ACLs in the backend.
 2. Require human or policy approval before sensitive write actions.
-3. Never expose environment variables, API keys or secrets in logs, passports or UI responses. The Kiro Crew app secret (`KIROCREW_PROXY_SECRET`) is a `SecretStr`, is sent only after the gateway origin proof checks out, and is never returned by any API.
+3. Never expose environment variables, API keys or secrets in logs, passports or UI responses. The Kiro Crew app secret (`KIROCREW_PROXY_SECRET`) is a `SecretStr`, is sent only after the gateway origin proof checks out when a proof is present (a self-managed backend has none), and is never returned by any API. In `scripts/live.sh` it comes from the `POST /api/apps/register` response and reaches the backend only through that process's environment, never a file or a log.
 4. Validate all agent outputs against strict Pydantic v2 schemas (`OutputValidator`).
 5. Validate every tool input before execution.
 6. Frame and sanitize retrieved web and research documents as untrusted data.
