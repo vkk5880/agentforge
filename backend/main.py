@@ -11,6 +11,7 @@ from backend.api import (
     hub_router,
     issues_router,
     missions_router,
+    monitoring_router,
     permissions_router,
     stream_router,
     tasks_router,
@@ -75,6 +76,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.include_router(permissions_router)
     app.include_router(tasks_router)
     app.include_router(stream_router)
+    app.include_router(monitoring_router)
 
     @app.get("/api/v1/health")
     async def health() -> dict[str, str]:

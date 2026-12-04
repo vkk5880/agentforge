@@ -1,5 +1,6 @@
 """Typed runtime settings for AgentForge."""
 
+from decimal import Decimal
 from functools import lru_cache
 from pathlib import Path
 from typing import Literal
@@ -26,6 +27,10 @@ class Settings(BaseSettings):
     candidate_worktree: Path | None = None
     max_clarification_rounds: int = Field(default=3, ge=1)
     sse_heartbeat_seconds: float = Field(default=15.0, gt=0)
+    budget_ceiling_usd: Decimal = Field(default=Decimal("25.00"), ge=0)
+    prompt_usd_per_1k: Decimal = Field(default=Decimal("0.003"), ge=0)
+    completion_usd_per_1k: Decimal = Field(default=Decimal("0.015"), ge=0)
+    replay_fixture_path: Path | None = None
 
     @field_validator("database_url")
     @classmethod
