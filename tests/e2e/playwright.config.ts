@@ -9,6 +9,7 @@ import {
   GATEWAY_URL,
   KIRO_APP_NAME,
   KIRO_APP_SECRET,
+  OWNER_TOKEN,
   ROOT,
   RUN_DIR,
   UI_PORT,
@@ -76,6 +77,7 @@ export default defineConfig({
         AGENTFORGE_REPLAY_FIXTURE_PATH: path.join(ROOT, "tests", "fixtures", "demo_missions.json"),
         AGENTFORGE_REPO_ROOT: path.join(RUN_DIR, "repo"),
         AGENTFORGE_SSE_HEARTBEAT_SECONDS: "1",
+        AGENTFORGE_OWNER_TOKEN: OWNER_TOKEN,
       },
     },
     {
@@ -84,7 +86,7 @@ export default defineConfig({
       url: UI_URL,
       reuseExistingServer: false,
       timeout: 120_000,
-      env: { AGENTFORGE_BACKEND_URL: API_URL },
+      env: { AGENTFORGE_BACKEND_URL: API_URL, AGENTFORGE_OWNER_TOKEN: OWNER_TOKEN },
     },
   ],
 });

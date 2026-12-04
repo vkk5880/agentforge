@@ -7,6 +7,7 @@ import {
   fetchGraph,
   gotoView,
   HUMAN_OWNER,
+  OWNER_TOKEN_HEADER,
   openApp,
   pause,
   selectMission,
@@ -34,7 +35,10 @@ async function audit(
   action: string,
 ): Promise<AuditEntry[]> {
   return (await expectOk(
-    await request.get(`${API_URL}/api/v1/settings/audit`, { params: { action, limit: "50" } }),
+    await request.get(`${API_URL}/api/v1/settings/audit`, {
+      headers: OWNER_TOKEN_HEADER,
+      params: { action, limit: "50" },
+    }),
   )) as AuditEntry[];
 }
 
@@ -47,7 +51,9 @@ test.describe("node settings panel", () => {
     const header = page.getByTestId("settings-panel").getByText(/· version \d+ \(/);
     const before = Number(/version (\d+)/.exec((await header.textContent()) ?? "")?.[1]);
     await page.getByLabel("Budget ceiling (USD)").fill("7.5");
-    await page.getByLabel("Max retries").fill("4");
+    // no loop reads max retries for the clarifier, so the panel shows it read-only
+    await expect(page.getByLabel("Max retries")).toHaveAttribute("readonly", "");
+    await expect(page.getByTestId("limits-read-only")).toContainText("read-only");
     await expect(page.getByTestId("save-settings")).toBeDisabled();
     await page.getByLabel("Reason for change").fill("e2e: tighten the clarifier budget");
     await page.getByTestId("save-settings").click();
@@ -57,11 +63,11 @@ test.describe("node settings panel", () => {
     await expect(header).toContainText(`version ${before + 1} (override)`);
     await expect(page.getByTestId("settings-history")).toContainText("e2e: tighten the clarifier budget");
     const stored = (await expectOk(
-      await request.get(`${API_URL}/api/v1/settings/roles/clarifier`),
+      await request.get(`${API_URL}/api/v1/settings/roles/clarifier`, { headers: OWNER_TOKEN_HEADER }),
     )) as { version: number; budget_ceiling_usd: string; max_retries: number };
     expect(stored.version).toBe(before + 1);
     expect(Number(stored.budget_ceiling_usd)).toBe(7.5);
-    expect(stored.max_retries).toBe(4);
+    expect(stored.max_retries).toBe(3);
     expect((await audit(request, "role_settings.update")).some((a) => a.subject.includes("clarifier"))).toBe(true);
     await pause(page, 1200);
   });
@@ -114,6 +120,7 @@ test.describe("node settings panel", () => {
     await expect(page.getByTestId("add-grant")).toBeDisabled();
     const refused = await request.post(`${API_URL}/api/v1/settings/acl/grants`, {
       headers: {
+        ...OWNER_TOKEN_HEADER,
         "X-Agent-Id": "guardian",
         "X-Agent-Role": "MISSION_GUARDIAN",
       },
@@ -187,5 +194,23 @@ test.describe("node settings panel", () => {
     expect(again.status()).toBe(409);
     expect(((await again.json()) as { code: string }).code).toBe("PERMISSION_ALREADY_RESOLVED");
     await pause(page, 1200);
+  });
+
+  test("the backend refuses settings and graph calls without the owner token", async ({ page, request }) => {
+    describeTest(
+      "Calls straight to the backend without the owner token are refused, while the UI works because its dev proxy adds the token on the server side.",
+    );
+    const bare = `${API_URL}/api/v1/settings/audit`;
+    const refused = await request.get(bare);
+    expect(refused.status()).toBe(403);
+    expect(((await refused.json()) as { code: string }).code).toBe("OWNER_TOKEN_INVALID");
+    const wrong = await request.get(bare, { headers: { "X-Owner-Token": "not-the-token" } });
+    expect(wrong.status()).toBe(403);
+    const graph = await request.get(`${API_URL}/api/v1/missions/${seedIds().demo}/graph`);
+    expect(graph.status()).toBe(403);
+    await openNode(page, "node-clarifier");
+    await expect(page.getByTestId("settings-panel")).toBeVisible();
+    const sent = await page.evaluate(() => document.documentElement.outerHTML.includes("e2e-owner-token"));
+    expect(sent).toBe(false);
   });
 });

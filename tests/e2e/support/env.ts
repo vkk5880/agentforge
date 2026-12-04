@@ -37,3 +37,6 @@ export function seedIds(): SeedIds {
   const file = path.join(RUN_DIR, "ids.json");
   return JSON.parse(fs.readFileSync(file, "utf-8")) as SeedIds;
 }
+
+/** Credential the backend under test requires for settings, graph and governance routes. */
+export const OWNER_TOKEN = "e2e-owner-token";

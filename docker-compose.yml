@@ -1,7 +1,8 @@
 # One-command judge stack: `docker compose up`.
 # Backend on :8000, Mission Control UI on :5173. SQLite lives in the agentforge-data volume.
 # Add `--profile postgres` and point AGENTFORGE_DATABASE_URL at the postgres service to use it.
-# Every variable has a default that matches .env.example; no credentials are required.
+# Every variable has a default that matches .env.example, except AGENTFORGE_OWNER_TOKEN: set it
+# (for example `export AGENTFORGE_OWNER_TOKEN=$(openssl rand -hex 24)`) or the stack refuses to start.
 
 name: agentforge
 
@@ -19,6 +20,7 @@ services:
       AGENTFORGE_KIRO_GATEWAY_TIMEOUT_SECONDS: ${AGENTFORGE_KIRO_GATEWAY_TIMEOUT_SECONDS:-120}
       AGENTFORGE_KIRO_APP_NAME: ${AGENTFORGE_KIRO_APP_NAME:-agentforge}
       KIROCREW_PROXY_SECRET: ${KIROCREW_PROXY_SECRET:-}
+      AGENTFORGE_OWNER_TOKEN: ${AGENTFORGE_OWNER_TOKEN:?set AGENTFORGE_OWNER_TOKEN to a random secret}
       AGENTFORGE_AGENTS_DIR: /app/agents
       AGENTFORGE_DATA_DIR: /data
       AGENTFORGE_WORKTREE_ROOT: /data/worktrees
@@ -58,6 +60,7 @@ services:
       - ./ui:/app/ui
     environment:
       AGENTFORGE_BACKEND_URL: http://agentforge-backend:8000
+      AGENTFORGE_OWNER_TOKEN: ${AGENTFORGE_OWNER_TOKEN:?set AGENTFORGE_OWNER_TOKEN to a random secret}
     depends_on:
       agentforge-backend:
         condition: service_healthy

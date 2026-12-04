@@ -1,5 +1,6 @@
 """Shared caller identity, capability enforcement and governance error mapping."""
 
+import hmac
 from typing import Annotated, Any, Literal
 
 from fastapi import Depends, FastAPI, Header, Request, status
@@ -98,13 +99,45 @@ class Principal(BaseModel):
     actor: str
 
 
+class OwnerTokenNotConfiguredError(Exception):
+    """AGENTFORGE_OWNER_TOKEN is unset, so the protected routes refuse every caller."""
+
+
+class OwnerTokenInvalidError(Exception):
+    """The X-Owner-Token header is missing or wrong."""
+
+
+def require_owner_token(
+    request: Request, x_owner_token: Annotated[str | None, Header(max_length=512)] = None
+) -> None:
+    """Fail closed: refuse unless the caller presents the backend's owner token."""
+    configured = request.app.state.settings.owner_token
+    expected = configured.get_secret_value() if configured is not None else ""
+    if not expected:
+        raise OwnerTokenNotConfiguredError(
+            "AGENTFORGE_OWNER_TOKEN is not set; this endpoint is disabled"
+        )
+    if x_owner_token is None or not hmac.compare_digest(
+        x_owner_token.encode("utf-8"), expected.encode("utf-8")
+    ):
+        raise OwnerTokenInvalidError("a valid X-Owner-Token header is required")
+
+
+OwnerToken = Depends(require_owner_token)
+
+
 def get_principal(
+    _: Annotated[None, OwnerToken],
     x_principal: Annotated[str | None, Header()] = None,
     x_principal_id: Annotated[str | None, Header(max_length=128)] = None,
     x_agent_role: Annotated[str | None, Header()] = None,
     x_agent_id: Annotated[str | None, Header(max_length=128)] = None,
 ) -> Principal:
-    """Resolve the caller. Defined once; every state-changing settings route depends on it."""
+    """Resolve the caller. The owner token proves the caller holds the backend credential.
+
+    Defined once; every state-changing settings route depends on it. The headers then only
+    choose between the Master and the human owner, and agents without the token get nothing.
+    """
     if x_agent_role is not None:
         if x_agent_role != AgentRole.MASTER.value or not x_agent_id:
             raise PrincipalForbiddenError(
@@ -210,6 +243,11 @@ def register_governance_error_handlers(app: FastAPI) -> None:
     )
     app.add_exception_handler(DecisionNotPendingError, _handler(conflict, "PERMISSION_NOT_PENDING"))
     app.add_exception_handler(PrincipalForbiddenError, _handler(forbidden, "PRINCIPAL_FORBIDDEN"))
+    app.add_exception_handler(OwnerTokenInvalidError, _handler(forbidden, "OWNER_TOKEN_INVALID"))
+    app.add_exception_handler(
+        OwnerTokenNotConfiguredError,
+        _handler(status.HTTP_503_SERVICE_UNAVAILABLE, "OWNER_TOKEN_NOT_CONFIGURED"),
+    )
     app.add_exception_handler(
         SensitivePolicyViolationError, _handler(forbidden, "SENSITIVE_POLICY_VIOLATION")
     )

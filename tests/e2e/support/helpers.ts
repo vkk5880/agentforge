@@ -7,7 +7,7 @@ import {
   type Page,
 } from "@playwright/test";
 
-import { API_URL } from "./env";
+import { API_URL, OWNER_TOKEN } from "./env";
 
 export const VIEWS = [
   "Mission Control",
@@ -112,8 +112,15 @@ export async function listIssues(
   return (await expectOk(response)) as IssueRow[];
 }
 
+/** The backend credential. The browser never holds it; the UI dev proxy adds it. */
+export const OWNER_TOKEN_HEADER = { "X-Owner-Token": OWNER_TOKEN };
+
 /** A human owner, the only principal besides Master that may change graph settings. */
-export const HUMAN_OWNER = { "X-Principal": "human-owner", "X-Principal-Id": "e2e-owner" };
+export const HUMAN_OWNER = {
+  ...OWNER_TOKEN_HEADER,
+  "X-Principal": "human-owner",
+  "X-Principal-Id": "e2e-owner",
+};
 
 export interface GraphNode {
   id: string;
@@ -143,6 +150,8 @@ export async function fetchGraph(
   request: APIRequestContext,
   missionId: string,
 ): Promise<MissionGraphBody> {
-  const response = await request.get(`${API_URL}/api/v1/missions/${missionId}/graph`);
+  const response = await request.get(`${API_URL}/api/v1/missions/${missionId}/graph`, {
+    headers: OWNER_TOKEN_HEADER,
+  });
   return (await expectOk(response)) as MissionGraphBody;
 }

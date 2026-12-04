@@ -4,7 +4,7 @@ from typing import Annotated
 
 from fastapi import APIRouter, Depends, HTTPException, status
 
-from backend.api.common import MissionId, PrincipalDep, Session
+from backend.api.common import MissionId, OwnerToken, PrincipalDep, Session
 from backend.api.missions import get_fresh_launcher
 from backend.contracts.graph import (
     MissionGraph,
@@ -24,12 +24,12 @@ router = APIRouter(prefix="/api/v1/missions", tags=["graph"])
 Launcher = Annotated[RecordingLauncher, Depends(get_fresh_launcher)]
 
 
-@router.get("/{mission_id}/graph")
+@router.get("/{mission_id}/graph", dependencies=[OwnerToken])
 async def mission_graph(mission_id: MissionId, session: Session) -> MissionGraph:
     return await MissionGraphAssembler(session).assemble(mission_id)
 
 
-@router.get("/{mission_id}/tasks/graph")
+@router.get("/{mission_id}/tasks/graph", dependencies=[OwnerToken])
 async def task_graph(mission_id: MissionId, session: Session) -> TaskGraphResponse:
     tasks = await load_latest_dag_tasks(session, mission_id)
     if not tasks:

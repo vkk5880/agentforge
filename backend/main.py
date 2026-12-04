@@ -68,6 +68,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             "X-Task-Id",
             "X-Principal",
             "X-Principal-Id",
+            "X-Owner-Token",
         ],
     )
     register_error_handlers(app)

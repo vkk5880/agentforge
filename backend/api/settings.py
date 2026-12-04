@@ -6,7 +6,7 @@ from fastapi import APIRouter, Depends, FastAPI, Query, Request, status
 from fastapi.responses import JSONResponse
 
 from backend.agent_runtime import GatewayUnavailableError, HttpKiroGatewayClient
-from backend.api.common import PrincipalDep, Session
+from backend.api.common import OwnerToken, PrincipalDep, Session
 from backend.api.missions import get_gateway_client, get_settings_dep
 from backend.api.stream import Broadcaster
 from backend.config import Settings
@@ -37,7 +37,8 @@ from backend.settings_engine.service import (
     UnknownRoleError,
 )
 
-router = APIRouter(prefix="/api/v1/settings", tags=["settings"])
+# every settings route, read or write, needs the owner token (reads expose audit and grants)
+router = APIRouter(prefix="/api/v1/settings", tags=["settings"], dependencies=[OwnerToken])
 
 Gateway = Annotated[HttpKiroGatewayClient, Depends(get_gateway_client)]
 AppSettings = Annotated[Settings, Depends(get_settings_dep)]

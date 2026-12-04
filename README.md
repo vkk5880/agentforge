@@ -19,7 +19,7 @@ It is built as a Kiro Crew application for the Kiroween 2026 Frankenstein catego
 | 9 | AI scheduler proposals validated by the backend `C_max` rules, run in isolated Git worktrees | `backend/orchestration/` |
 | 10 | Five-level QA with a protected `tests/baseline/` suite | `backend/verification/` |
 | 11 | Monitor-only Mission Guardian 2.0 that reports issues and never edits state | `backend/monitoring/mission_guardian.py` |
-| 12 | Agent Passports, `Decimal` cost tracking and offline Time-Machine Replay. Every live run records its audit row, passport and cost (gateway credits times `AGENTFORGE_USD_PER_CREDIT`, or a character-based estimate when the gateway reports none) | `backend/monitoring/` |
+| 12 | Agent Passports, `Decimal` cost tracking and offline Time-Machine Replay. Every live run records its audit row, passport and cost (gateway credits times the operator-set `AGENTFORGE_USD_PER_CREDIT`, or a character-based estimate when that rate is unset or the gateway reports no credits) | `backend/monitoring/` |
 | 13 | Live Agent Network: a graph of the agents of a mission, their Hub reads and writes, permission requests and Guardian issues, with per-role settings (budget ceiling, timeout, retries, challenge rounds, model) and Hub grants that only the human owner or Master may change, versioned and audited | `backend/monitoring/network_graph.py`, `backend/settings_engine/`, `ui/src/pages/AgentNetwork.tsx` |
 
 ## Architecture
@@ -72,10 +72,11 @@ Per-role defaults come from the environment until a human saves an override in t
 | :-- | :-- | :-- |
 | `AGENTFORGE_BUDGET_CEILING_USD` | `25.00` | Role budget ceiling. A role whose recorded spend in a mission has reached it is refused |
 | `AGENTFORGE_KIRO_GATEWAY_TIMEOUT_SECONDS` | `120` | Role timeout |
-| `AGENTFORGE_ROLE_DEFAULT_MAX_RETRIES` | `3` | Role retry limit |
-| `AGENTFORGE_ROLE_DEFAULT_MAX_CHALLENGE_ROUNDS` | `2` | Challenger rounds per role |
+| `AGENTFORGE_ROLE_DEFAULT_MAX_RETRIES` | `3` | Retry limit. Only `implementation-planner` reads it; other roles show it read-only |
+| `AGENTFORGE_ROLE_DEFAULT_MAX_CHALLENGE_ROUNDS` | `2` | Challenge rounds. Only `research-verifier` reads it; other roles show it read-only |
 | `AGENTFORGE_KIRO_MODEL` | unset | Role model, unset lets the gateway choose |
-| `AGENTFORGE_USD_PER_CREDIT` | `0.04` | USD value of one Kiro credit, used to turn the credits a run reports into cost |
+| `AGENTFORGE_USD_PER_CREDIT` | unset | USD price of one Kiro credit. Only you know it, so there is no default. Unset: cost is estimated from character counts and tagged as an estimate |
+| `AGENTFORGE_OWNER_TOKEN` | unset | Credential for the owner and Master (see the security model). Unset: protected routes answer 503 |
 
 ### Docker
 
@@ -85,7 +86,11 @@ Per-role defaults come from the environment until a human saves an override in t
 
 The eighth view, Agent Network, draws the agents of the selected mission, the Knowledge Hub and Issue Hub, and the edges between them: spawned-by, Hub reads and writes (refused ones are marked), permission requests and Guardian issues. It updates over Server-Sent Events as agents start and finish. Clicking a node opens its settings, clicking a permission edge lets a human approve, deny or redirect a pending request, and the Master node can enforce a stage gate.
 
-Security model: only the human owner (`X-Principal: human-owner`) or Master may change anything. Every other role, including the Mission Guardian, is read-only and receives 403. Settings are versioned (a stale save gets 409), bounded, validated against the gateway model list, and each change is written to the audit log (`GET /api/v1/settings/audit`). Hub grants never cover the charter, decisions, baseline or secret paths. Reads are open.
+Security model: every settings, ACL grant, permission-resolve and stage-gate route, and the reads that expose settings, audit, grants, model lists and the graph, require the backend credential `AGENTFORGE_OWNER_TOKEN`, sent as the `X-Owner-Token` header and compared in constant time. The token is never logged or returned. If it is unset the routes answer 503 (fail closed, there is no bypass flag), and a wrong or missing token gets 403. With a valid token, `X-Principal: human-owner` or `X-Agent-Role: MASTER` with `X-Agent-Id` picks who is acting for the audit trail; any other role, including the Mission Guardian, still gets 403. Code inside the backend calls the services directly and does not use these headers. `make live` generates a random token per run, passes it to the backend and adds it in the Vite dev proxy on the server side, so the browser bundle never holds it. Settings are versioned (a stale save gets 409), bounded, validated against the gateway model list, and each change is written to the audit log (`GET /api/v1/settings/audit`). Hub grants never cover the charter, decisions, baseline or secret paths.
+
+`make live` binds the UI to `127.0.0.1`. Only when `CODESPACES` is set (Codespaces sets it) does it bind `0.0.0.0` so port forwarding can reach it; forwarded ports are private to your account by default, so do not make port 5173 public. With `docker compose`, set `AGENTFORGE_OWNER_TOKEN` first; the stack refuses to start without it.
+
+Limits: the retry and challenge-round settings are only editable for the roles whose loops read them. Spawned-by edges that follow from run order and role rather than a recorded parent are marked `inferred` and drawn dashed. The role budget check counts spend recorded earlier in the same request.
 
 ### Kiro Crew connection
 

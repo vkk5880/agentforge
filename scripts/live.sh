@@ -109,23 +109,35 @@ for path in sorted(src.glob("*.json")):
 print(f"[live] wrote {count} agent files to {dest}")
 PY
 
+# A fresh owner token per run: the backend requires it, the Vite proxy adds it server-side.
+owner_token="$("$PYTHON" -c 'import secrets; print(secrets.token_urlsafe(32))')"
+[[ -n "$owner_token" ]] || die "could not generate the owner token"
+
+# Loopback only by default. In Codespaces the forwarded port must be reachable from the
+# container's own interface; forwarded ports are private to the signed-in user by default.
+if [[ -n "${CODESPACES:-}" ]]; then
+  UI_HOST="0.0.0.0"
+else
+  UI_HOST="127.0.0.1"
+fi
+
 log "starting the backend on 127.0.0.1:${BACKEND_PORT}"
 (
   cd "$ROOT"
   # Self-managed: no gateway origin or origin proof is injected. The secret lives only in this process environment.
   export PORT="$BACKEND_PORT" KIROCREW_APP_NAME="$APP_NAME" KIROCREW_PROXY_SECRET="$secret"
   unset KIROCREW_GATEWAY_ORIGIN KIROCREW_GATEWAY_ORIGIN_PROOF
-  export AGENTFORGE_KIRO_GATEWAY_URL="$GATEWAY_URL"
+  export AGENTFORGE_KIRO_GATEWAY_URL="$GATEWAY_URL" AGENTFORGE_OWNER_TOKEN="$owner_token"
   exec "$PYTHON" -m backend.serve
 ) &
 PIDS+=("$!")
 wait_for_http "http://127.0.0.1:${BACKEND_PORT}/api/v1/health" 60 "the backend"
 
-log "starting the UI on port ${UI_PORT}"
+log "starting the UI on ${UI_HOST}:${UI_PORT}"
 (
   cd "$ROOT/ui"
-  export AGENTFORGE_BACKEND_URL="http://127.0.0.1:${BACKEND_PORT}"
-  exec npm run dev -- --host 0.0.0.0 --port "$UI_PORT" --strictPort
+  export AGENTFORGE_BACKEND_URL="http://127.0.0.1:${BACKEND_PORT}" AGENTFORGE_OWNER_TOKEN="$owner_token"
+  exec npm run dev -- --host "$UI_HOST" --port "$UI_PORT" --strictPort
 ) &
 PIDS+=("$!")
 wait_for_http "http://127.0.0.1:${UI_PORT}/" 60 "the UI"
