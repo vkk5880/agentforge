@@ -1,3 +1,4 @@
+from backend.issue_hub.approvals import is_approved_test_change
 from backend.issue_hub.repository import (
     IllegalIssueTransitionError,
     IssueHubRepository,
@@ -26,4 +27,5 @@ __all__ = [
     "StageGateEvaluation",
     "SpecialistIssueRouter",
     "WaiverRequirementError",
+    "is_approved_test_change",
 ]

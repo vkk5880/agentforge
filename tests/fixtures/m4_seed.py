@@ -104,3 +104,54 @@ NO_IMPROVEMENT: dict[str, Any] = {
     "overlooked_risks": [],
     "justification": "plan is complete",
 }
+
+
+def raw_task(
+    task_id: str,
+    module: str = "catalog",
+    paths: list[str] | None = None,
+    depends_on: list[str] | None = None,
+    minutes: int = 30,
+    group: str | None = None,
+    **overrides: Any,
+) -> dict[str, Any]:
+    task: dict[str, Any] = {
+        "task_id": task_id,
+        "group_id": group or module,
+        "module": module,
+        "title": f"Implement {task_id}",
+        "owned_paths": paths if paths is not None else [f"backend/{module}/{task_id}.py"],
+        "read_scopes": [],
+        "depends_on": depends_on or [],
+        "estimated_minutes": minutes,
+        "acceptance_criteria": [f"tests for {task_id} pass"],
+    }
+    task.update(overrides)
+    return task
+
+
+async def verified_plan(
+    session: AsyncSession, mission_id: str, lock: ArchitectureLockRecord
+) -> Any:
+    from backend.orchestration import VerifiedImplementationPlan
+    from backend.orchestration.implementation_planner import (
+        ImplementationPlanSection,
+        PlanVerificationReport,
+    )
+
+    sections = [
+        ImplementationPlanSection.model_validate(section_payload(m))
+        for m in lock.spec.module_names()
+    ]
+    return VerifiedImplementationPlan(
+        plan_id="plan-1",
+        mission_id=mission_id,
+        arch_version=lock.arch_version,
+        sections=sections,
+        verification_report=PlanVerificationReport(
+            passed=True, defects=[], checked_modules=lock.spec.module_names()
+        ),
+        challenger_improvements_applied=[],
+        attempt_count=1,
+        status="VERIFIED",
+    )
