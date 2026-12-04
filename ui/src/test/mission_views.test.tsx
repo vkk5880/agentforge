@@ -98,16 +98,18 @@ describe("MissionControl", () => {
     const { rerender } = render(<MissionControl missionId="m1" client={client} latestEvents={[]} />);
     expect(await screen.findByTestId("mission-stage")).toHaveTextContent("CLARIFYING");
     expect(screen.getByTestId("stage-CLARIFYING")).toHaveAttribute("data-state", "current");
-    rerender(
-      <MissionControl
-        missionId="m1"
-        client={client}
-        latestEvents={[
-          event("e1", "stage_changed", { stage: "EXECUTION" }),
-          event("e2", "stage_changed", { stage: "BROAD_RESEARCH" }, "other"),
-        ]}
-      />,
-    );
+    await act(async () => {
+      rerender(
+        <MissionControl
+          missionId="m1"
+          client={client}
+          latestEvents={[
+            event("e1", "stage_changed", { stage: "EXECUTION" }),
+            event("e2", "stage_changed", { stage: "BROAD_RESEARCH" }, "other"),
+          ]}
+        />,
+      );
+    });
     expect(screen.getByTestId("mission-stage")).toHaveTextContent("EXECUTION");
     expect(screen.getByTestId("stage-EXECUTION")).toHaveAttribute("data-state", "current");
     expect(screen.getByTestId("stage-PLANNING")).toHaveAttribute("data-state", "done");

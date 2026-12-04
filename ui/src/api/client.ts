@@ -160,6 +160,7 @@ export interface HubEntry {
   status: string | null;
   author: string;
   evidence_refs: string[];
+  grant_id?: string | null;
 }
 
 export type IssueStatus =
@@ -537,6 +538,7 @@ export class AgentForgeApiClient {
           status: d.outcome,
           author: d.session_run_id,
           evidence_refs: [...d.approved_read_prefixes, ...d.approved_write_prefixes],
+          grant_id: d.issued_grant_id,
         }));
       }
       default:
