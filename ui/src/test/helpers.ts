@@ -28,6 +28,18 @@ export function mockClient(overrides: Partial<MockClient> = {}): AgentForgeApiCl
     triggerReplay: vi.fn(never),
     getGuardianStatus: vi.fn(never),
     listAgentLogs: vi.fn(never),
+    getMissionGraph: vi.fn(never),
+    getTaskGraph: vi.fn(never),
+    enforceStageGate: vi.fn(never),
+    resolvePermission: vi.fn(never),
+    listRoleSettings: vi.fn(never),
+    getRoleSettings: vi.fn(never),
+    getRoleHistory: vi.fn(never),
+    updateRoleSettings: vi.fn(never),
+    listModels: vi.fn(never),
+    listAclGrants: vi.fn(never),
+    createAclGrant: vi.fn(never),
+    revokeAclGrant: vi.fn(never),
   };
   return { ...base, ...overrides } as unknown as AgentForgeApiClient;
 }
