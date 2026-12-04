@@ -1,3 +1,4 @@
+from backend.knowledge_hub.access_control import CapabilityACLEngine, PermissionDeniedError
 from backend.knowledge_hub.agent_logs import AgentCompletionLog, AgentLogService
 from backend.knowledge_hub.repository import (
     HubArtifactRecord,
@@ -28,11 +29,13 @@ from backend.knowledge_hub.summary_notes import (
 __all__ = [
     "AgentCompletionLog",
     "AgentLogService",
+    "CapabilityACLEngine",
     "CrossAgentRequestQueue",
     "HubArtifactRecord",
     "HubArtifactWrite",
     "HubAuthorityError",
     "KnowledgeHubRepository",
+    "PermissionDeniedError",
     "RequestAlreadyClaimedError",
     "RequestNotFoundError",
     "RequestOwnershipError",
