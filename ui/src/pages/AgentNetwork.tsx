@@ -26,6 +26,9 @@ export interface AgentNetworkProps {
 }
 
 const PULSE_MS = 3000;
+/** A mission has up to ~20 runs. The default minimum zoom (0.5) would leave some outside the canvas. */
+export const MIN_ZOOM = 0.1;
+export const FIT_VIEW_OPTIONS = { padding: 0.2, minZoom: MIN_ZOOM, maxZoom: 1 } as const;
 
 type NetworkNodeData = { graphNode: GraphNode; pulse: boolean };
 type NetworkNode = Node<NetworkNodeData, "agent" | "hub">;
@@ -272,7 +275,7 @@ export function AgentNetwork({ missionId, client, latestEvents }: AgentNetworkPr
           No agents have run for this mission yet. They appear here as soon as they start.
         </p>
       ) : null}
-      <ul aria-label="Legend" className="flex flex-wrap gap-3 text-xs text-slate-300">
+      <ul aria-label="Legend" className="relative z-0 flex flex-wrap gap-3 text-xs text-slate-300">
         {LEGEND.map((l) => (
           <li key={l.label} className="flex items-center gap-1">
             <span className={`inline-block h-2 w-4 rounded ${l.swatch}`} />
@@ -281,12 +284,17 @@ export function AgentNetwork({ missionId, client, latestEvents }: AgentNetworkPr
         ))}
       </ul>
       <div className="flex gap-3">
-        <div className="h-[560px] min-w-0 flex-1 rounded border border-slate-700">
+        <div
+          data-testid="network-canvas"
+          className="relative h-[620px] min-w-0 flex-1 overflow-hidden rounded border border-slate-700"
+        >
           <ReactFlow
             nodes={flow.nodes}
             edges={flow.edges}
             nodeTypes={NODE_TYPES}
             fitView
+            fitViewOptions={FIT_VIEW_OPTIONS}
+            minZoom={MIN_ZOOM}
             nodesDraggable={false}
             nodesConnectable={false}
             onNodeClick={(_, n) => {

@@ -3,7 +3,7 @@ import { describe, expect, it, vi } from "vitest";
 
 import { ApiError, type GraphEdge, type GraphNode, type MissionGraph, type RoleSettings } from "../api/client";
 import { TaskGraphView, taskFlow } from "../components/TaskGraphView";
-import { AgentNetwork, toFlow } from "../pages/AgentNetwork";
+import { AgentNetwork, FIT_VIEW_OPTIONS, MIN_ZOOM, toFlow } from "../pages/AgentNetwork";
 import { event, mockClient } from "./helpers";
 
 function node(overrides: Partial<GraphNode> & Pick<GraphNode, "id" | "kind">): GraphNode {
@@ -114,6 +114,16 @@ describe("AgentNetwork", () => {
     expect(flow.edges[2]?.animated).toBe(true);
     expect(screen.getByRole("list", { name: "Legend" })).toBeInTheDocument();
     expect(screen.getByTestId("pending-d1")).toBeInTheDocument();
+  });
+
+  it("keeps the legend outside the canvas and fits every node inside it", async () => {
+    setup();
+    const canvas = await screen.findByTestId("network-canvas");
+    expect(canvas).not.toContainElement(screen.getByRole("list", { name: "Legend" }));
+    expect(canvas).toHaveClass("overflow-hidden");
+    expect(FIT_VIEW_OPTIONS.padding).toBeGreaterThanOrEqual(0.1);
+    expect(FIT_VIEW_OPTIONS.minZoom).toBe(MIN_ZOOM);
+    expect(MIN_ZOOM).toBeLessThan(0.5);
   });
 
   it("draws inferred spawn edges dashed and lists them in the legend", async () => {
@@ -229,6 +239,24 @@ describe("AgentNetwork", () => {
         role: "IMPLEMENTATION_WORKER", zone: "RESEARCH_LIBRARY", path: "research/new", mode: "read", reason: "need it",
       }),
     );
+  });
+
+  it("removes a revoked grant from the list once the grants are reloaded", async () => {
+    const grant = {
+      id: "g1", role: "IMPLEMENTATION_WORKER", zone: "RESEARCH_LIBRARY", path: "Research/E2E/Panel", mode: "read" as const,
+      reason: "r", granted_by: "human-owner", created_at: "", revoked: false, revoked_by: null, revoked_at: null,
+    };
+    const other = { ...grant, id: "g2", path: "Research/E2E/PanelRevoke" };
+    const listAclGrants = vi.fn().mockResolvedValueOnce([grant, other]).mockResolvedValue([other]);
+    const revokeAclGrant = vi.fn().mockResolvedValue({ ...grant, revoked: true });
+    setup({ listAclGrants, revokeAclGrant });
+    fireEvent.click(await screen.findByTestId("node-implementation-worker"));
+    const list = await screen.findByTestId("grant-list");
+    expect(within(list).getAllByRole("listitem")).toHaveLength(2);
+    fireEvent.click(screen.getByTestId("revoke-grant-g1"));
+    await waitFor(() => expect(within(screen.getByTestId("grant-list")).getAllByRole("listitem")).toHaveLength(1));
+    expect(screen.queryByTestId("revoke-grant-g1")).not.toBeInTheDocument();
+    expect(screen.getByTestId("revoke-grant-g2")).toBeInTheDocument();
   });
 
   it("merges graph events from the stream and animates the touched node", async () => {
