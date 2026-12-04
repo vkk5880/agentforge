@@ -8,7 +8,9 @@ import ast
 import asyncio
 import importlib
 import json
+import os
 import re
+import secrets
 import shutil
 import subprocess
 import sys
@@ -382,6 +384,18 @@ COMPOSE_VARIABLE = re.compile(r"\$\{(AGENTFORGE_[A-Z0-9_]+)(?::-[^}]*)?\}")
 ENV_KEY = re.compile(r"^#?\s*(AGENTFORGE_[A-Z0-9_]+)=", re.M)
 
 
+def _compose_validation_env() -> dict[str, str]:
+    """Environment for `docker compose config`, with a throwaway owner token if unset.
+
+    Compose fails closed when AGENTFORGE_OWNER_TOKEN is empty. Validation only checks
+    structure, so a random value is supplied to the subprocess alone and never printed.
+    """
+    env = dict(os.environ)
+    if not env.get("AGENTFORGE_OWNER_TOKEN"):
+        env["AGENTFORGE_OWNER_TOKEN"] = secrets.token_hex(32)
+    return env
+
+
 def _check_compose(skip_cli: bool) -> list[str]:
     errors: list[str] = []
     path = ROOT / "docker-compose.yml"
@@ -417,6 +431,7 @@ def _check_compose(skip_cli: bool) -> list[str]:
     proc = subprocess.run(
         [docker, "compose", "-f", str(path), "config", "-q"],
         cwd=ROOT,
+        env=_compose_validation_env(),
         capture_output=True,
         text=True,
         check=False,
