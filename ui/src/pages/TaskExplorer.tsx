@@ -8,6 +8,7 @@ import {
   type TaskDag,
   type TaskNode,
 } from "../api/client";
+import { TaskGraphView } from "../components/TaskGraphView";
 import { countEvents, useLoad } from "../components/useLoad";
 
 export interface TaskExplorerProps {
@@ -108,6 +109,7 @@ export function TaskExplorer({ missionId, client, latestEvents }: TaskExplorerPr
           ) : null}
         </div>
       </header>
+      <TaskGraphView missionId={missionId} client={client} latestEvents={latestEvents} />
       {[...groups.entries()].map(([group, tasks]) => (
         <section key={group} aria-label={`Group ${group}`} className="rounded border border-slate-700 p-3">
           <h3 className="text-sm font-semibold">Group {group}</h3>
