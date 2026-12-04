@@ -4,6 +4,7 @@ import pytest
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession
 
+from backend.agent_runtime import KiroGatewayError
 from backend.contracts import ClarificationAnswer, MissionCreateRequest, MissionStage
 from backend.db import AgentRunAuditRow, create_db_engine, create_session_factory, init_db
 from backend.mission_engine import (
@@ -161,3 +162,17 @@ async def test_get_and_list(session: AsyncSession) -> None:
     assert (await ctl.get_mission(a.mission_id)).mission_id == a.mission_id
     with pytest.raises(MissionNotFoundError):
         await ctl.get_mission("missing")
+
+
+class _FailingLauncher:
+    async def launch_fresh_agent(self, packet: object, output_model: object = None) -> object:
+        raise KiroGatewayError("spawn_run failed: gateway down")
+
+
+async def test_failed_clarifier_spawn_persists_no_mission(engine: AsyncEngine) -> None:
+    factory = create_session_factory(engine)
+    async with factory() as s:
+        with pytest.raises(KiroGatewayError):
+            await MissionController(s, _FailingLauncher(), 3).create_mission(REQUEST)  # type: ignore[arg-type]
+    async with factory() as s:
+        assert await MissionController(s, FakeFreshLauncher(), 3).list_missions() == []

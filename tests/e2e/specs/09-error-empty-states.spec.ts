@@ -41,10 +41,14 @@ test.describe("empty and error states", () => {
 
   test("the intake form surfaces a backend failure when the agent gateway is down", async ({
     page,
+    request,
   }) => {
     describeTest("A mission whose Clarifier run fails at the gateway shows the backend error in an alert and creates no mission.");
     await openApp(page);
-    const before = await page.locator("#mission-switcher option").count();
+    const options = page.locator("#mission-switcher option");
+    const listed = (await (await request.get(`${API_URL}/api/v1/missions`)).json()) as unknown[];
+    const before = listed.length + 1;
+    await expect(options).toHaveCount(before);
     await page
       .getByLabel("Mission objective")
       .fill("Please plan the migration [e2e:gateway-fail]");
@@ -53,7 +57,10 @@ test.describe("empty and error states", () => {
     await expect(alert).toBeVisible();
     await expect(alert).toContainText("spawn_run failed");
     await expect(page.getByRole("heading", { name: "Start a mission" })).toBeVisible();
-    expect(await page.locator("#mission-switcher option").count()).toBe(before);
+    await expect(options).toHaveCount(before);
+    expect(((await (await request.get(`${API_URL}/api/v1/missions`)).json()) as unknown[]).length).toBe(
+      listed.length,
+    );
     await pause(page, 1000);
   });
 

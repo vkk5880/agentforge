@@ -254,6 +254,28 @@ async def test_replay_reproduces_trace_with_zero_external_calls(
     assert second.trace_digest_match is True
 
 
+async def test_replay_repeats_even_when_mission_ids_have_gaps(
+    session: AsyncSession, tmp_path: Path
+) -> None:
+    store = _write_store(tmp_path, _fixture_dict())
+    for mid in ("replay-demo", "replay-demo-3"):
+        session.add(
+            MissionRow(
+                mission_id=mid, title="t", raw_request="r", constraints_json=[], stage="COMPLETED"
+            )
+        )
+    await session.flush()
+    engine = ReplayEngine(session)
+    ids = []
+    for _ in range(3):
+        result = await engine.replay_mission("demo", store)
+        assert result.trace_digest_match is True
+        assert result.total_cost_usd == Decimal("0.013500")
+        ids.append(result.replayed_mission_id)
+    assert len(set(ids)) == 3
+    assert not {"replay-demo", "replay-demo-3"} & set(ids)
+
+
 async def test_replay_detects_digest_divergence(session: AsyncSession, tmp_path: Path) -> None:
     store = _write_store(tmp_path, _fixture_dict(digest="0" * 64))
     result = await ReplayEngine(session).replay_mission("demo", store)
