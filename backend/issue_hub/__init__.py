@@ -6,6 +6,12 @@ from backend.issue_hub.repository import (
     WaiverRequirementError,
 )
 from backend.issue_hub.router import IssueAuthorityError, IssueRoutingError, SpecialistIssueRouter
+from backend.issue_hub.stage_gate import (
+    IssueVerificationResult,
+    MasterStageIssueGate,
+    StageGateBlockedError,
+    StageGateEvaluation,
+)
 
 __all__ = [
     "IllegalIssueTransitionError",
@@ -13,7 +19,11 @@ __all__ = [
     "IssueHubRepository",
     "IssueNotFoundError",
     "IssueRoutingError",
+    "IssueVerificationResult",
+    "MasterStageIssueGate",
     "SelfResolutionForbiddenError",
+    "StageGateBlockedError",
+    "StageGateEvaluation",
     "SpecialistIssueRouter",
     "WaiverRequirementError",
 ]
