@@ -1,0 +1,17 @@
+{
+  "name": "AgentForge",
+  "slug": "agentforge",
+  "version": "0.1.0",
+  "description": "Stateless mission control over disposable fresh-session Kiro Crew agents.",
+  "license": "Apache-2.0",
+  "agentsDir": "agents",
+  "backend": {
+    "entrypoint": "backend.main:app",
+    "apiPrefix": "/api/v1",
+    "healthPath": "/api/v1/health"
+  },
+  "ui": {
+    "mountPath": "/",
+    "directory": "ui"
+  }
+}

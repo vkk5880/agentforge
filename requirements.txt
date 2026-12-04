@@ -1,0 +1,13 @@
+fastapi==0.165.1
+uvicorn==0.55.0
+pydantic==2.14.4
+pydantic-settings==2.16.4
+sqlalchemy==2.1.9
+aiosqlite==0.22.1
+asyncpg==0.32.0
+httpx==0.29.0
+pytest==9.2.0
+pytest-asyncio==1.5.0
+hypothesis==6.170.28
+ruff==0.17.6
+mypy==2.4.1

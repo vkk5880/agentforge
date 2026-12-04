@@ -1,0 +1,49 @@
+[build-system]
+requires = ["setuptools==80.9.0"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "agentforge"
+version = "0.1.0"
+description = "AgentForge: stateless mission control over disposable Kiro Crew agents"
+requires-python = ">=3.11"
+license = { text = "Apache-2.0" }
+dependencies = [
+  "fastapi==0.165.1",
+  "uvicorn==0.55.0",
+  "pydantic==2.14.4",
+  "pydantic-settings==2.16.4",
+  "sqlalchemy==2.1.9",
+  "aiosqlite==0.22.1",
+  "asyncpg==0.32.0",
+  "httpx==0.29.0",
+  "pytest==9.2.0",
+  "pytest-asyncio==1.5.0",
+  "hypothesis==6.170.28",
+  "ruff==0.17.6",
+  "mypy==2.4.1",
+]
+
+[tool.setuptools.packages.find]
+include = ["backend*"]
+
+[tool.pytest.ini_options]
+asyncio_mode = "auto"
+asyncio_default_fixture_loop_scope = "function"
+testpaths = ["tests"]
+pythonpath = ["."]
+
+[tool.ruff]
+line-length = 100
+target-version = "py311"
+extend-exclude = ["scratch", ".venv", "ui"]
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "UP", "B"]
+
+[tool.mypy]
+python_version = "3.11"
+strict = true
+plugins = ["pydantic.mypy"]
+explicit_package_bases = true
+exclude = ["scratch/", ".venv/"]
