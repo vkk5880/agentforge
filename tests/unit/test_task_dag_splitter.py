@@ -9,7 +9,7 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from backend.agent_runtime import RoleManifest
-from backend.contracts.issues import IssueCreate, IssueStatus, IssueTransitionRequest, IssueType
+from backend.contracts.issues import IssueType
 from backend.db.models import MissionTaskRow
 from backend.issue_hub import IssueHubRepository
 from backend.orchestration import (
@@ -26,6 +26,7 @@ from tests.fixtures.m4_seed import (
     architect_handler,
     lock_v1,
     raw_task,
+    resolved_test_change,
     seed_research,
     verified_plan,
 )
@@ -344,38 +345,6 @@ async def test_baseline_ownership_requires_an_approved_test_change_issue(
         ).content
     )
     assert [d["code"] for d in defects] == ["BASELINE_OWNERSHIP"]
-
-
-async def resolved_test_change(session: AsyncSession) -> str:
-    repo = IssueHubRepository(session)
-    issue = await repo.open_issue(
-        MID,
-        IssueCreate(issue_type=IssueType.TEST_CHANGE, title="update", description="needs update"),
-        "dev",
-        "run-dev",
-        "IMPLEMENTATION_WORKER",
-    )
-    steps = [
-        (IssueStatus.TRIAGED, "master", "MASTER"),
-        (IssueStatus.ASSIGNED, "master", "MASTER"),
-        (IssueStatus.IN_PROGRESS, "fixer", "IMPLEMENTATION_WORKER"),
-        (IssueStatus.FIXED, "fixer", "IMPLEMENTATION_WORKER"),
-        (IssueStatus.VERIFYING, "reviewer", "VERIFIER"),
-        (IssueStatus.RESOLVED, "reviewer", "VERIFIER"),
-    ]
-    for status, actor, role in steps:
-        await repo.transition_issue(
-            MID,
-            issue.issue_id,
-            IssueTransitionRequest(
-                to_status=status,
-                actor_agent_id=actor,
-                actor_run_id=f"run-{actor}",
-                actor_role=role,
-                assigned_role="implementer" if status is IssueStatus.ASSIGNED else None,
-            ),
-        )
-    return issue.issue_id
 
 
 async def test_approved_test_change_permits_baseline_ownership(session: AsyncSession) -> None:

@@ -7,6 +7,8 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from backend.architect import ArchitectAuthorityService
 from backend.contracts.architecture import ArchitectureLockRecord
+from backend.contracts.issues import IssueCreate, IssueStatus, IssueTransitionRequest, IssueType
+from backend.issue_hub import IssueHubRepository
 from backend.knowledge_hub import HubArtifactWrite, KnowledgeHubRepository
 from backend.research_engine.integrator import DECISIONS_PATH, PACKAGE_PATH
 from tests.fixtures.research_seed import seed_charter
@@ -216,3 +218,35 @@ def workdir_of(packet: Any) -> Any:
         if line.startswith("Working directory: "):
             return Path(line.removeprefix("Working directory: ").strip())
     raise AssertionError("objective has no working directory")
+
+
+async def resolved_test_change(session: AsyncSession, mission_id: str = MID) -> str:
+    repo = IssueHubRepository(session)
+    issue = await repo.open_issue(
+        mission_id,
+        IssueCreate(issue_type=IssueType.TEST_CHANGE, title="update", description="needs update"),
+        "dev",
+        "run-dev",
+        "IMPLEMENTATION_WORKER",
+    )
+    steps = [
+        (IssueStatus.TRIAGED, "master", "MASTER"),
+        (IssueStatus.ASSIGNED, "master", "MASTER"),
+        (IssueStatus.IN_PROGRESS, "fixer", "IMPLEMENTATION_WORKER"),
+        (IssueStatus.FIXED, "fixer", "IMPLEMENTATION_WORKER"),
+        (IssueStatus.VERIFYING, "reviewer", "VERIFIER"),
+        (IssueStatus.RESOLVED, "reviewer", "VERIFIER"),
+    ]
+    for status, actor, role in steps:
+        await repo.transition_issue(
+            mission_id,
+            issue.issue_id,
+            IssueTransitionRequest(
+                to_status=status,
+                actor_agent_id=actor,
+                actor_run_id=f"run-{actor}",
+                actor_role=role,
+                assigned_role="implementer" if status is IssueStatus.ASSIGNED else None,
+            ),
+        )
+    return issue.issue_id
