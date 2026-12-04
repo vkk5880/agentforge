@@ -177,3 +177,42 @@ def make_dag(tasks: list[dict[str, Any]], mission_id: str = MID, arch_version: i
         metrics=TaskDependencyGraph.validate_and_compute_metrics(nodes),
         verifier_verdict=SplitVerificationVerdict(passed=True, defects=[]),
     )
+
+
+async def git(*args: str, cwd: Any) -> str:
+    import asyncio
+
+    proc = await asyncio.create_subprocess_exec(
+        "git",
+        *args,
+        cwd=cwd,
+        stdout=asyncio.subprocess.PIPE,
+        stderr=asyncio.subprocess.PIPE,
+    )
+    out, err = await proc.communicate()
+    assert proc.returncode == 0, err.decode()
+    return out.decode()
+
+
+async def init_repo(root: Any, files: dict[str, str]) -> Any:
+    """A real temporary Git repository with one commit on `main`."""
+    root.mkdir(parents=True, exist_ok=True)
+    await git("init", "-q", "-b", "main", cwd=root)
+    await git("config", "user.name", "tester", cwd=root)
+    await git("config", "user.email", "tester@example.invalid", cwd=root)
+    for rel, body in files.items():
+        target = root / rel
+        target.parent.mkdir(parents=True, exist_ok=True)
+        target.write_text(body, encoding="utf-8")
+    await git("add", "-A", cwd=root)
+    await git("commit", "-q", "-m", "initial", cwd=root)
+    return root
+
+
+def workdir_of(packet: Any) -> Any:
+    from pathlib import Path
+
+    for line in packet.objective.splitlines():
+        if line.startswith("Working directory: "):
+            return Path(line.removeprefix("Working directory: ").strip())
+    raise AssertionError("objective has no working directory")

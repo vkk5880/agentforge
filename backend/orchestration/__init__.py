@@ -33,6 +33,12 @@ from backend.orchestration.task_splitter import (
     TaskSplitScopeError,
     VerifiedTaskDAG,
 )
+from backend.orchestration.worker_allocator import (
+    WaveExecutionSummary,
+    WorkerExecutionResult,
+    WorktreeLease,
+    WorktreeWorkerAllocator,
+)
 
 __all__ = [
     "AISchedulerAdapter",
@@ -54,6 +60,10 @@ __all__ = [
     "TaskSplitEscalationError",
     "TaskSplitScopeError",
     "VerifiedTaskDAG",
+    "WaveExecutionSummary",
+    "WorkerExecutionResult",
+    "WorktreeLease",
+    "WorktreeWorkerAllocator",
     "ImplementationPlanDraft",
     "ImplementationPlanSection",
     "ImplementationPlannerLoop",
