@@ -77,3 +77,30 @@ async def lock_v1(
     return await ArchitectAuthorityService(session, launcher).create_and_lock_initial_architecture(
         mission_id, "charter-1", "package-1", "master-run-1"
     )
+
+
+def section_payload(module: str, **overrides: Any) -> dict[str, Any]:
+    section: dict[str, Any] = {
+        "section_id": f"sec-{module}",
+        "module": module,
+        "title": f"Build {module}",
+        "owned_directories": [f"backend/{module}"],
+        "milestones": [f"{module} api", f"{module} persistence"],
+        "integration_seams": [],
+        "acceptance_gates": [f"{module} unit tests pass"],
+    }
+    section.update(overrides)
+    return section
+
+
+def plan_payload(modules: tuple[str, ...] = MODULES) -> dict[str, Any]:
+    return {"sections": [section_payload(m) for m in modules]}
+
+
+PASS_REPORT: dict[str, Any] = {"passed": True, "defects": [], "uncovered_domains": []}
+NO_IMPROVEMENT: dict[str, Any] = {
+    "disposition": "NO_MATERIAL_IMPROVEMENT",
+    "better_alternatives": [],
+    "overlooked_risks": [],
+    "justification": "plan is complete",
+}
