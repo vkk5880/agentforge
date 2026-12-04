@@ -18,7 +18,6 @@ from backend.contracts import (
     MissionRecordResponse,
     MissionStage,
 )
-from backend.contracts.graph import map_run_status, run_node_id
 from backend.db.models import (
     AgentRunAuditRow,
     ClarificationTurnRow,
@@ -208,35 +207,11 @@ class MissionController:
 
     async def _launch(self, packet: AgentTaskPacket) -> AgentExecutionResult:
         result = await self._launcher.launch_fresh_agent(packet)
-        audit = AgentRunAuditRow(
-            run_id=result.run_id,
-            packet_id=result.packet_id,
-            mission_id=result.mission_id,
-            task_id=result.task_id,
-            agent_role=result.agent_role,
-            session_id=result.run_id,
-            status=result.status.value,
-            summary=result.summary,
-            spawn_flags_json=result.spawn_flags.model_dump(),
-            session_terminated=result.session_terminated,
-        )
-        self._session.add(audit)
-        await self._session.flush()
-        # imported here because the monitoring package imports this module at load time
-        from backend.monitoring.events import publish_session_event
+        if await self._session.get(AgentRunAuditRow, result.run_id) is None:
+            # imported here because the monitoring package imports this module at load time
+            from backend.monitoring.run_recorder import record_audit_row
 
-        await publish_session_event(
-            self._session,
-            result.mission_id,
-            "graph.node_updated",
-            {
-                "id": run_node_id(audit.run_id),
-                "kind": "run",
-                "role": audit.agent_role,
-                "status": map_run_status(audit.status),
-                "task_id": audit.task_id,
-            },
-        )
+            await record_audit_row(self._session, result)
         return result
 
     # ----- persistence helpers -----

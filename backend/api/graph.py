@@ -4,7 +4,6 @@ from typing import Annotated
 
 from fastapi import APIRouter, Depends, HTTPException, status
 
-from backend.agent_runtime import FreshAgentLauncher
 from backend.api.common import MissionId, PrincipalDep, Session
 from backend.api.missions import get_fresh_launcher
 from backend.contracts.graph import (
@@ -15,13 +14,14 @@ from backend.contracts.graph import (
 )
 from backend.issue_hub import MasterStageIssueGate, StageGateEvaluation
 from backend.monitoring.network_graph import MissionGraphAssembler
+from backend.monitoring.run_recorder import RecordingLauncher
 from backend.orchestration import TaskDependencyGraph
 from backend.orchestration.task_splitter import load_latest_dag_tasks
 from backend.settings_engine.audit import write_audit
 
 router = APIRouter(prefix="/api/v1/missions", tags=["graph"])
 
-Launcher = Annotated[FreshAgentLauncher, Depends(get_fresh_launcher)]
+Launcher = Annotated[RecordingLauncher, Depends(get_fresh_launcher)]
 
 
 @router.get("/{mission_id}/graph")

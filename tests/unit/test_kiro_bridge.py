@@ -3,6 +3,7 @@
 import hashlib
 import hmac
 import json
+from decimal import Decimal
 from typing import Any
 
 import httpx
@@ -16,7 +17,11 @@ from backend.agent_runtime import (
     SessionIsolationViolationError,
     agent_name_for_role,
 )
-from backend.agent_runtime.kiro_bridge import parse_result_json, verify_origin_proof
+from backend.agent_runtime.kiro_bridge import (
+    parse_credits,
+    parse_result_json,
+    verify_origin_proof,
+)
 from backend.config import Settings
 from tests.fixtures.fake_kiro_crew import FakeKiroCrew
 
@@ -361,3 +366,32 @@ def test_settings_defaults_use_the_real_gateway_port(monkeypatch: pytest.MonkeyP
     settings = Settings()
     assert settings.kiro_gateway_url == "http://localhost:5476"
     assert settings.kiro_app_name == "agentforge"
+
+
+@pytest.mark.parametrize(
+    ("value", "expected"),
+    [
+        (12, Decimal("12")),
+        (0.5, Decimal("0.5")),
+        ("3.25", Decimal("3.25")),
+        (None, None),
+        (True, None),
+        (-1, None),
+        ("abc", None),
+        ("NaN", None),
+        ({"x": 1}, None),
+    ],
+)
+def test_parse_credits(value: object, expected: Decimal | None) -> None:
+    assert parse_credits(value) == expected
+
+
+async def test_spawn_run_returns_the_credits_the_gateway_reports() -> None:
+    fake = FakeKiroCrew(_output)
+    fake.credits = 1.5
+    client = _client(fake)
+    raw = await client.spawn_run(_request())
+    assert raw.credits == Decimal("1.5")
+    fake.credits = None
+    assert (await client.spawn_run(_request())).credits is None
+    await client.aclose()

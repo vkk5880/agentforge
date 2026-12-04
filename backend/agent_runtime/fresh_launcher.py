@@ -137,4 +137,5 @@ class FreshAgentLauncher:
             spawn_flags=SpawnRunFlags(),
             session_terminated=True,
             output_model=output_model,
+            credits=raw.credits,
         )

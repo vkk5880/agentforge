@@ -49,6 +49,7 @@ class FakeKiroCrew:
         self.models_status = 200
         self.forced_result: str | None = None
         self.forced_outcome: str | None = None
+        self.credits: float | None = None
         self.app = self._build()
 
     def expire_tokens(self) -> None:
@@ -115,6 +116,8 @@ class FakeKiroCrew:
                     output = self.responder(self._request_for(body))
                     run["outcome"] = self.forced_outcome or "completed"
                     run["result"] = json.dumps(output)
+                    if self.credits is not None:
+                        run["credits"] = self.credits
                 except Exception as exc:
                     run["outcome"] = "failed"
                     self.failed_runs.add(run_id)

@@ -49,6 +49,7 @@ from backend.monitoring import (
     RecordedRunFixture,
     ReplayEngine,
 )
+from backend.monitoring.agent_passport import PassportRow, passport_id_for
 from backend.monitoring.replay_engine import compute_trace_digest
 from backend.orchestration import (
     AdaptiveSchedulerCoordinator,
@@ -578,6 +579,12 @@ async def test_full_demo_mission_end_to_end(stage: Stage, tmp_path: Path) -> Non
         for index, (packet, result) in enumerate(launcher.calls):
             flags = result.spawn_flags.model_dump()
             assert flags == dict.fromkeys(FLAGS, False) and result.session_terminated
+            if await s.scalar(
+                select(PassportRow.id).where(
+                    PassportRow.passport_id == passport_id_for(result.mission_id, result.run_id)
+                )
+            ):
+                continue  # already recorded by the production launcher path
             await service.record_passport(
                 packet.mission_id,
                 result.run_id,

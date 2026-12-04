@@ -26,6 +26,7 @@ import json
 import re
 import time
 from collections.abc import Callable
+from decimal import Decimal, InvalidOperation
 from typing import Any, Literal, Protocol
 from urllib.parse import urlsplit
 
@@ -75,6 +76,7 @@ class KiroRawRunResponse(BaseModel):
     run_id: str
     session_id: str
     output: dict[str, Any]
+    credits: Decimal | None = None
 
 
 class KiroGatewayClientProtocol(Protocol):
@@ -120,6 +122,17 @@ def parse_result_json(text: str) -> dict[str, Any]:
     if not isinstance(value, dict):
         raise KiroGatewayError("run result must be one JSON object")
     return value
+
+
+def parse_credits(value: object) -> Decimal | None:
+    """The credits a finished run reports, as a non-negative Decimal, else None."""
+    if isinstance(value, bool) or not isinstance(value, int | float | str):
+        return None
+    try:
+        credits = Decimal(str(value))
+    except InvalidOperation:
+        return None
+    return credits if credits.is_finite() and credits >= 0 else None
 
 
 class TokenManager:
@@ -281,13 +294,17 @@ class HttpKiroGatewayClient:
         except (httpx.HTTPError, ValueError, KeyError, TypeError) as exc:
             raise KiroGatewayError(f"spawn_run failed: {exc.__class__.__name__}: {exc}") from exc
         try:
-            output = await self._await_output(run_id, request.timeout_seconds or self._timeout)
+            output, credits = await self._await_output(
+                run_id, request.timeout_seconds or self._timeout
+            )
         except BaseException:
             await self._delete_quietly(run_id)
             raise
-        return KiroRawRunResponse(run_id=run_id, session_id=run_id, output=output)
+        return KiroRawRunResponse(run_id=run_id, session_id=run_id, output=output, credits=credits)
 
-    async def _await_output(self, run_id: str, timeout: float) -> dict[str, Any]:
+    async def _await_output(
+        self, run_id: str, timeout: float
+    ) -> tuple[dict[str, Any], Decimal | None]:
         deadline = self._clock() + timeout
         while True:
             remaining = deadline - self._clock()
@@ -316,7 +333,7 @@ class HttpKiroGatewayClient:
             result = info.get("result")
             if not isinstance(result, str) or not result.strip():
                 raise KiroGatewayError(f"run {run_id} completed with an empty result")
-            return parse_result_json(result)
+            return parse_result_json(result), parse_credits(info.get("credits"))
 
     async def _delete_quietly(self, run_id: str) -> None:
         try:

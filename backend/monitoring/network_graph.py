@@ -220,6 +220,8 @@ class MissionGraphAssembler:
             passport = passports.get(run_id)
             return Decimal(passport.cost_usd) if passport else None
 
+        # a permission-agent run hangs under the run that filed the request, not under Master
+        reviewer_runs = {d.session_run_id for d in decisions}
         latest_master: str | None = None
         for row in audits:
             status = map_run_status(row.status)
@@ -228,7 +230,8 @@ class MissionGraphAssembler:
                 status = map_run_status(passport.status)
             nodes.put(row.run_id, run_node(row, cost_of(row.run_id), status), authoritative=True)
             parent = latest_master if row.agent_role != "master" and latest_master else None
-            edges.append(spawned_by_edge(run_node_id(row.run_id), parent or root))
+            if row.run_id not in reviewer_runs:
+                edges.append(spawned_by_edge(run_node_id(row.run_id), parent or root))
             if row.agent_role == "master":
                 latest_master = run_node_id(row.run_id)
 

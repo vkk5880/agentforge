@@ -54,6 +54,7 @@ class Settings(BaseSettings):
     budget_ceiling_usd: Decimal = Field(default=Decimal("25.00"), ge=0)
     prompt_usd_per_1k: Decimal = Field(default=Decimal("0.003"), ge=0)
     completion_usd_per_1k: Decimal = Field(default=Decimal("0.015"), ge=0)
+    usd_per_credit: Decimal = Field(default=Decimal("0.04"), ge=0)
     replay_fixture_path: Path | None = None
 
     @property

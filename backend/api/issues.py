@@ -5,7 +5,6 @@ from typing import Annotated
 from fastapi import APIRouter, Depends, Query, status
 from pydantic import BaseModel, ConfigDict, Field
 
-from backend.agent_runtime import FreshAgentLauncher
 from backend.api.common import Identity, MissionId, Session, require_role
 from backend.api.missions import get_fresh_launcher
 from backend.contracts.graph import guardian_issue_edge
@@ -26,10 +25,11 @@ from backend.issue_hub import (
     StageGateEvaluation,
 )
 from backend.monitoring.events import publish_session_event
+from backend.monitoring.run_recorder import RecordingLauncher
 
 router = APIRouter(prefix="/api/v1/issues", tags=["issues"])
 
-Launcher = Annotated[FreshAgentLauncher, Depends(get_fresh_launcher)]
+Launcher = Annotated[RecordingLauncher, Depends(get_fresh_launcher)]
 
 
 class TriageBody(BaseModel):

@@ -5,7 +5,6 @@ from typing import Annotated, Literal
 from fastapi import APIRouter, Depends, status
 from pydantic import BaseModel, ConfigDict, Field
 
-from backend.agent_runtime import FreshAgentLauncher
 from backend.api.common import Identity, MissionId, PrincipalDep, Session, require_role
 from backend.api.missions import get_fresh_launcher
 from backend.contracts.mission import NonBlank
@@ -19,12 +18,13 @@ from backend.contracts.permissions import (
 from backend.knowledge_hub import CapabilityACLEngine, PermissionDeniedError
 from backend.monitoring.events import publish_session_event
 from backend.monitoring.network_graph import load_permission_edge
+from backend.monitoring.run_recorder import RecordingLauncher
 from backend.permissions import PermissionReviewService
 from backend.permissions.human_resolution import PermissionResolutionService
 
 router = APIRouter(prefix="/api/v1/permissions", tags=["permissions"])
 
-Launcher = Annotated[FreshAgentLauncher, Depends(get_fresh_launcher)]
+Launcher = Annotated[RecordingLauncher, Depends(get_fresh_launcher)]
 
 
 class ExpireGrantsBody(BaseModel):

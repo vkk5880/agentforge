@@ -83,8 +83,14 @@ class CostTracker:
         completion_tokens: int,
         rate_card: ModelRateCard,
         budget_ceiling_usd: Decimal | None = None,
+        cost_usd: Decimal | None = None,
     ) -> MissionCostSummary:
-        cost = self.price(prompt_tokens, completion_tokens, rate_card)
+        """Append one ledger row; cost_usd, when given, replaces the token price."""
+        cost = (
+            quantize_usd(cost_usd)
+            if cost_usd is not None
+            else self.price(prompt_tokens, completion_tokens, rate_card)
+        )
         self._session.add(
             CostLedgerRow(
                 mission_id=mission_id,

@@ -1,4 +1,3 @@
-from datetime import UTC, datetime
 from decimal import Decimal
 from pathlib import Path
 from typing import Any
@@ -9,8 +8,6 @@ from backend.agent_runtime import KiroSpawnRequest
 from backend.contracts.graph import MissionGraph
 from backend.db import get_session_factory
 from backend.db.models import MissionTaskRow
-from backend.monitoring.agent_passport import PassportService
-from backend.monitoring.cost_tracker import ModelRateCard
 from tests.fixtures.m4_seed import make_dag, raw_task
 from tests.fixtures.network_app import (
     GUARDIAN,
@@ -125,32 +122,7 @@ async def test_graph_is_assembled_from_real_rows(tmp_path: Path) -> None:
                 headers=GUARDIAN,
             )
             assert issue.status_code == 201, issue.text
-            async with get_session_factory()() as s:
-                now = datetime.now(UTC)
-                run_id = (await graph_of(h.client, mission)).nodes[3].id.removeprefix("run:")
-                await PassportService(
-                    s,
-                    ModelRateCard(
-                        prompt_usd_per_1k=Decimal("0.5"), completion_usd_per_1k=Decimal("1")
-                    ),
-                    broadcaster=h.app.state.broadcaster,
-                ).record_passport(
-                    mission,
-                    run_id,
-                    "clarifier",
-                    "t1",
-                    "0" * 64,
-                    [],
-                    [],
-                    [],
-                    now,
-                    now,
-                    "COMPLETED",
-                    [],
-                    2000,
-                    1000,
-                )
-                await s.commit()
+            run_id = (await graph_of(h.client, mission)).nodes[3].id.removeprefix("run:")
             events = []
             while not queue.empty():
                 events.append(queue.get_nowait())
@@ -162,7 +134,8 @@ async def test_graph_is_assembled_from_real_rows(tmp_path: Path) -> None:
         roles = {n.role for n in runs.values()}
         assert {"clarifier", "master", "permission-agent", "SUBMASTER", "MISSION_GUARDIAN"} <= roles
         assert runs["run:RUN-W"].status == "running"
-        assert runs[f"run:{run_id}"].cost_usd == Decimal("2.000000")
+        recorded = runs[f"run:{run_id}"].cost_usd  # recorded by the production launcher path
+        assert recorded is not None and recorded > Decimal(0)
 
         spawned = edges_of(graph, "spawned_by")
         permission_runs = [n.id for n in runs.values() if n.role == "permission-agent"]

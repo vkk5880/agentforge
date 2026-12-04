@@ -23,7 +23,7 @@ from typing import Any
 
 import httpx
 from pydantic import BaseModel
-from sqlalchemy import update
+from sqlalchemy import select, update
 
 from backend.agent_runtime import FreshAgentLauncher
 from backend.api.missions import get_gateway_client
@@ -38,6 +38,7 @@ from backend.monitoring import (
     ModelRateCard,
     PassportService,
 )
+from backend.monitoring.agent_passport import PassportRow, passport_id_for
 from backend.orchestration import (
     AdaptiveSchedulerCoordinator,
     CapacityEnvelope,
@@ -358,6 +359,12 @@ async def record_audit_and_passports(
                         session_terminated=result.session_terminated,
                     )
                 )
+            if await s.scalar(
+                select(PassportRow.id).where(
+                    PassportRow.passport_id == passport_id_for(packet.mission_id, result.run_id)
+                )
+            ):
+                continue  # already recorded by the production launcher path
             await service.record_passport(
                 packet.mission_id,
                 result.run_id,

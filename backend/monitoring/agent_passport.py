@@ -18,6 +18,7 @@ from backend.monitoring.cost_tracker import (
     BudgetExceededError,
     CostTracker,
     ModelRateCard,
+    quantize_usd,
 )
 from backend.monitoring.events import MissionEventBroadcaster, SSEEventEnvelope
 
@@ -190,14 +191,20 @@ class PassportService:
         policy_decisions: list[str],
         prompt_tokens: int,
         completion_tokens: int,
+        cost_usd: Decimal | None = None,
     ) -> AgentPassport:
+        """Record one passport; cost_usd (such as gateway credits) beats the token price."""
         passport_id = passport_id_for(mission_id, session_id)
         existing = await self._session.scalar(
             select(PassportRow.passport_id).where(PassportRow.passport_id == passport_id)
         )
         if existing is not None:
             raise PassportAlreadyRecordedError(f"passport {passport_id} already exists")
-        cost = CostTracker.price(prompt_tokens, completion_tokens, self._rate_card)
+        cost = (
+            quantize_usd(cost_usd)
+            if cost_usd is not None
+            else CostTracker.price(prompt_tokens, completion_tokens, self._rate_card)
+        )
         row = PassportRow(
             passport_id=passport_id,
             mission_id=mission_id,
@@ -246,6 +253,7 @@ class PassportService:
                 completion_tokens,
                 self._rate_card,
                 self._ceiling,
+                cost,
             )
         except BudgetExceededError as exc:
             await self._publish(
