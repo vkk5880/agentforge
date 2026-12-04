@@ -86,7 +86,7 @@ The full suite (ruff, `mypy --strict .`, pytest, `scripts/verify_m1.py` to `veri
 
 ## Demo videos
 
-Per-test and full-walkthrough recordings of the working UI are listed in [docs/videos/README.md](docs/videos/README.md). The full run is in [docs/videos/full-walkthrough.mp4](docs/videos/full-walkthrough.mp4). They are produced by the `e2e-videos` GitHub Actions workflow (`.github/workflows/e2e-videos.yml`), which runs the Playwright suite in `tests/e2e`. A manual run of that workflow republishes the videos to the `docs/demo-videos` branch, to be merged into `main` via a pull request.
+Per-test and full-walkthrough recordings of the working UI are listed in [docs/videos/README.md](docs/videos/README.md). The full run is in [docs/videos/full-walkthrough.mp4](docs/videos/full-walkthrough.mp4). They are produced by the `e2e-videos` GitHub Actions workflow (`.github/workflows/e2e-videos.yml`), which runs the Playwright suite in `tests/e2e`. All conditions in one 1920x1080 video (`all-conditions.mp4`, a title card before each) are on the [`demo-videos` release](https://github.com/vkk5880/agentforge/releases/tag/demo-videos); each run with `release_video` enabled (the default) replaces its assets. A manual run of that workflow also republishes the videos to the `docs/demo-videos` branch, to be merged into `main` via a pull request.
 
 All Python dependencies use `==` pins. All `ui/package.json` dependencies use exact `X.Y.Z` versions.
 

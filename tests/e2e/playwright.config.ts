@@ -19,6 +19,11 @@ import {
  */
 const python = process.env.E2E_PYTHON ?? "python";
 const retries = Number(process.env.E2E_RETRIES ?? "0");
+// Recording size. Defaults keep the docs videos at 1280x720; the release run sets 1920x1080.
+const videoSize = {
+  width: Number(process.env.E2E_VIDEO_WIDTH ?? "1280"),
+  height: Number(process.env.E2E_VIDEO_HEIGHT ?? "720"),
+};
 
 export default defineConfig({
   testDir: "./specs",
@@ -36,8 +41,8 @@ export default defineConfig({
   ],
   use: {
     baseURL: UI_URL,
-    viewport: { width: 1280, height: 720 },
-    video: { mode: "on", size: { width: 1280, height: 720 } },
+    viewport: videoSize,
+    video: { mode: "on", size: videoSize },
     trace: "on-first-retry",
     screenshot: "off",
     actionTimeout: 15_000,
