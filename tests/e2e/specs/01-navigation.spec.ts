@@ -19,6 +19,7 @@ const HEADINGS: Record<View, string> = {
   "Issues & Permissions": "Issues & Permissions",
   "Verification & Replay": "Verification & Replay",
   "Guardian & Logs": "Guardian & Logs",
+  "Agent Network": "Agent Network",
 };
 
 test.describe("navigation", () => {
@@ -26,7 +27,7 @@ test.describe("navigation", () => {
     page,
   }) => {
     describeTest(
-      "Open the app with no mission selected: title, offline connection badge, intake form and the seven sidebar sections.",
+      "Open the app with no mission selected: title, offline connection badge, intake form and the eight sidebar sections.",
     );
     await openApp(page);
     await expect(page.getByTestId("connection-badge")).toHaveAttribute("data-state", "offline");
@@ -65,9 +66,9 @@ test.describe("navigation", () => {
     await pause(page, 800);
   });
 
-  test("each of the seven views renders its own page from the sidebar", async ({ page }) => {
+  test("each of the eight views renders its own page from the sidebar", async ({ page }) => {
     describeTest(
-      "Click through Mission Control, Workforce, Task Explorer, Knowledge Hub, Issues & Permissions, Verification & Replay and Guardian & Logs.",
+      "Click through Mission Control, Workforce, Task Explorer, Knowledge Hub, Issues & Permissions, Verification & Replay, Guardian & Logs and Agent Network.",
     );
     await openApp(page);
     await selectMission(page, seedIds().demo);

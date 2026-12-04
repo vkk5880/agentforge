@@ -13,7 +13,7 @@ test.describe("full walkthrough", () => {
   }) => {
     test.setTimeout(240_000);
     describeTest(
-      "Single continuous demo video: start a mission and approve its charter, then tour Mission Control, Workforce, Task Explorer, Knowledge Hub, Issues & Permissions, Verification & Replay and Guardian & Logs.",
+      "Single continuous demo video: start a mission and approve its charter, then tour Mission Control, Workforce, Task Explorer, Knowledge Hub, Issues & Permissions, Verification & Replay, Guardian & Logs and Agent Network.",
     );
     const { demo } = seedIds();
 
@@ -112,7 +112,13 @@ test.describe("full walkthrough", () => {
     await expect(page.getByTestId("cost-total")).toContainText("USD of 25.000000 USD");
     await pause(page, 1800);
 
-    // 3. Close on Mission Control.
+    // 3. The live agent network of the same mission.
+    await gotoView(page, "Agent Network");
+    await expect(page.getByTestId("agent-network")).toBeVisible();
+    await expect(page.getByTestId("node-mission")).toBeVisible();
+    await pause(page, 2500);
+
+    // 4. Close on Mission Control.
     await gotoView(page, "Mission Control");
     await pause(page, 1500);
   });
