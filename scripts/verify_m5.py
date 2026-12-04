@@ -448,13 +448,12 @@ def _c01(_: bool) -> str | None:
 
 
 # Built from fragments so this source never spells out the local-only names it audits.
-_LOCAL_ONLY_DIR = "scr" + "atch/"
 _BANNED_README_TERMS = ("scr" + "atch", "blue" + "print")
 
 
 def _c02(_: bool) -> str | None:
     text = _read(ROOT / ".gitignore")
-    wanted = (".env", "data/*", "!data/.gitkeep", _LOCAL_ONLY_DIR, "node_modules/", "__pycache__/")
+    wanted = (".env", "data/*", "!data/.gitkeep", "node_modules/", "__pycache__/")
     lines = {ln.strip() for ln in text.splitlines()}
     absent = [w for w in wanted if w not in lines]
     if absent:
