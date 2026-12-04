@@ -1,0 +1,15 @@
+{
+  "name": "agentforge-e2e",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Playwright end-to-end suite for AgentForge (real backend, real UI, scripted Kiro gateway).",
+  "scripts": {
+    "test": "playwright test",
+    "typecheck": "tsc --noEmit"
+  },
+  "devDependencies": {
+    "@playwright/test": "1.65.2",
+    "@types/node": "22.20.7",
+    "typescript": "5.9.3"
+  }
+}

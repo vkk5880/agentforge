@@ -1,0 +1,132 @@
+name: e2e-videos
+
+# workflow_dispatch workflows are listed only once this file exists on the
+# default branch, so merge it first and then dispatch it.
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# Distinct from the full-suite group so the called workflow never waits on this one.
+concurrency:
+  group: e2e-videos-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  full-suite:
+    uses: ./.github/workflows/full-suite.yml
+
+  e2e:
+    needs: full-suite
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    env:
+      E2E_PYTHON: python
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: pip
+      - name: Install Python dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: |
+            ui/package-lock.json
+            tests/e2e/package-lock.json
+      - name: Install UI dependencies
+        working-directory: ui
+        run: npm ci
+      - name: Install e2e dependencies
+        working-directory: tests/e2e
+        run: |
+          if [ -f package-lock.json ]; then npm ci; else npm install; fi
+      - name: Install Playwright Chromium
+        working-directory: tests/e2e
+        run: npx playwright install --with-deps chromium
+      - name: Install ffmpeg
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y ffmpeg
+      - name: Run Playwright suite
+        working-directory: tests/e2e
+        run: npx playwright test
+      - name: Convert videos and build index
+        if: ${{ !cancelled() }}
+        run: python scripts/e2e_videos.py --sha ${{ github.sha }}
+      - name: Upload Playwright report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: playwright-report
+          path: tests/e2e/playwright-report
+          if-no-files-found: ignore
+          retention-days: 14
+      - name: Upload raw test results
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: test-results
+          path: tests/e2e/test-results
+          if-no-files-found: ignore
+          retention-days: 14
+      - name: Upload videos
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: videos
+          path: docs/videos
+          if-no-files-found: ignore
+          retention-days: 14
+
+  publish:
+    needs: e2e
+    # Publish passed videos even when some specs fail; the e2e job itself stays red.
+    if: ${{ always() && needs.e2e.result != 'cancelled' && needs.e2e.result != 'skipped' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Download videos
+        id: download
+        continue-on-error: true
+        uses: actions/download-artifact@v4
+        with:
+          name: videos
+          path: docs/videos
+      - name: Check videos exist
+        id: check
+        run: |
+          if [ "${{ steps.download.outcome }}" = "success" ] \
+            && { [ -f docs/videos/full-walkthrough.mp4 ] || [ -n "$(find docs/videos -name '*.mp4' -print -quit)" ]; }; then
+            echo "found=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "No videos to publish"
+            echo "found=false" >> "$GITHUB_OUTPUT"
+          fi
+      - name: Publish to docs/demo-videos
+        if: steps.check.outputs.found == 'true'
+        env:
+          TARGET_BRANCH: docs/demo-videos
+        run: |
+          # The branch holds a full copy of the dispatched ref plus docs/videos.
+          if [ "$TARGET_BRANCH" != "docs/demo-videos" ]; then
+            echo "refusing to push to $TARGET_BRANCH"
+            exit 1
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git checkout -B "$TARGET_BRANCH"
+          git add docs/videos
+          git commit -m "docs: update demo videos"
+          git push --force origin "refs/heads/$TARGET_BRANCH"
