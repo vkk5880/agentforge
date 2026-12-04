@@ -1,0 +1,985 @@
+{
+  "scenario": {
+    "mission": {
+      "title": "Secure e-commerce checkout with refunds",
+      "raw_request": "Build a secure e-commerce checkout with refunds and fix the PatchPilot password-reset defect",
+      "constraints": [
+        "Use Python",
+        "EU only"
+      ]
+    },
+    "clarifier": [
+      {
+        "questions": [
+          {
+            "question_id": "q-payments",
+            "question": "Which payment provider and refund policy apply?",
+            "rationale": "Refund handling changes the architecture"
+          }
+        ],
+        "ready_for_charter": false
+      },
+      {
+        "questions": [],
+        "ready_for_charter": true
+      }
+    ],
+    "answers": [
+      {
+        "question_id": "q-payments",
+        "answer": "A hosted provider with nightly reconciliation"
+      }
+    ],
+    "charter": {
+      "objective": "Deliver a secure e-commerce checkout with refunds",
+      "requirements": [
+        "Catalog",
+        "Checkout",
+        "Refunds"
+      ],
+      "constraints": [
+        "Use Python",
+        "EU only"
+      ],
+      "acceptance_criteria": [
+        "Checkout completes",
+        "Refunds are reconciled"
+      ],
+      "assumptions": [
+        "Single currency"
+      ]
+    },
+    "split": {
+      "first": [
+        "catalog",
+        "checkout"
+      ],
+      "fixed": [
+        "checkout",
+        "payments"
+      ],
+      "defect": {
+        "code": "MISSING_DOMAIN",
+        "group_slug": "checkout",
+        "detail": "Payments absent"
+      },
+      "uncovered": [
+        "Payments"
+      ]
+    },
+    "permission": {
+      "agent_id": "auth-worker",
+      "branch": "research/auth/p1",
+      "task_id": "TASK-AUTH",
+      "denied_zone": "RESEARCH_LIBRARY",
+      "denied_path": "research/payments/schema.md",
+      "summary_branch": "research/payments",
+      "summary": "Verified payments summary: provider-hosted checkout, refunds reconcile nightly."
+    },
+    "drift": {
+      "branch_path": "research/auth/p1",
+      "content": "Payments gateway pricing, payments fees and payments refunds compared in detail",
+      "title": "Auth research that drifted into payments"
+    },
+    "baseline": {
+      "files": {
+        "lib.py": "def value() -> int:\n    return 1\n",
+        "tests/baseline/test_lib.py": "import lib\n\n\ndef test_lib():\n    assert lib.value() == 1\n"
+      }
+    },
+    "tasks": [
+      {
+        "task_id": "t-catalog",
+        "module": "catalog",
+        "path": "feature.py"
+      }
+    ],
+    "envelope": {
+      "c_api": 5,
+      "c_budget": 8,
+      "c_runtime": 4,
+      "c_project": 6
+    }
+  },
+  "fixtures": [
+    {
+      "fixture_id": "demo-ecommerce-patchpilot",
+      "title": "E-commerce checkout and PatchPilot defect repair",
+      "rate_card": {
+        "prompt_usd_per_1k": "0.003",
+        "completion_usd_per_1k": "0.015"
+      },
+      "budget_ceiling_usd": "5.000000",
+      "expected_trace_digest": "e4f8eb6788f712f4e8f44740c2ec92a267ae20ec5fa9767a3b43660857c37a9a",
+      "steps": [
+        {
+          "step_id": "s01-clarifier",
+          "agent_role": "clarifier",
+          "task_id": "clarify-1",
+          "session_id": "demo-session-01",
+          "objective": "Recorded clarifier run for the e-commerce and PatchPilot demo mission",
+          "expected_output_schema": {
+            "questions": "array",
+            "ready_for_charter": "boolean"
+          },
+          "allowed_write_scopes": [],
+          "recorded_output": {
+            "summary": "Asked one blocking question.",
+            "structured_output": {
+              "questions": [
+                {
+                  "question_id": "q-payments",
+                  "question": "Which payment provider and refund policy apply?",
+                  "rationale": "Refund handling changes the architecture"
+                }
+              ],
+              "ready_for_charter": false
+            },
+            "artifacts_written": [],
+            "outstanding_items": []
+          },
+          "hub_writes": [],
+          "events": [
+            {
+              "event_type": "agent_completed",
+              "payload": {
+                "agent_role": "clarifier",
+                "summary": "Asked one blocking question."
+              }
+            }
+          ],
+          "passport": {
+            "packet_sha256": "0101010101010101010101010101010101010101010101010101010101010101",
+            "grant_ids": [],
+            "tools_invoked": [
+              "hub.read"
+            ],
+            "evidence_refs": [
+              "step:1"
+            ],
+            "started_at": "2026-03-01T09:00:10+00:00",
+            "completed_at": "2026-03-01T09:00:18+00:00",
+            "status": "COMPLETED",
+            "policy_decisions": [
+              "ALLOW"
+            ],
+            "prompt_tokens": 837,
+            "completion_tokens": 211
+          }
+        },
+        {
+          "step_id": "s02-master",
+          "agent_role": "master",
+          "task_id": "charter-1",
+          "session_id": "demo-session-02",
+          "objective": "Recorded master run for the e-commerce and PatchPilot demo mission",
+          "expected_output_schema": {
+            "objective": "string",
+            "requirements": "array",
+            "acceptance_criteria": "array"
+          },
+          "allowed_write_scopes": [],
+          "recorded_output": {
+            "summary": "Drafted the Mission Charter.",
+            "structured_output": {
+              "objective": "Deliver a secure e-commerce checkout with refunds",
+              "requirements": [
+                "Catalog",
+                "Checkout",
+                "Refunds"
+              ],
+              "acceptance_criteria": [
+                "Checkout completes",
+                "Refunds are reconciled"
+              ]
+            },
+            "artifacts_written": [],
+            "outstanding_items": []
+          },
+          "hub_writes": [],
+          "events": [
+            {
+              "event_type": "agent_completed",
+              "payload": {
+                "agent_role": "master",
+                "summary": "Drafted the Mission Charter."
+              }
+            }
+          ],
+          "passport": {
+            "packet_sha256": "0202020202020202020202020202020202020202020202020202020202020202",
+            "grant_ids": [],
+            "tools_invoked": [
+              "hub.read"
+            ],
+            "evidence_refs": [
+              "step:2"
+            ],
+            "started_at": "2026-03-01T09:00:20+00:00",
+            "completed_at": "2026-03-01T09:00:28+00:00",
+            "status": "COMPLETED",
+            "policy_decisions": [
+              "ALLOW"
+            ],
+            "prompt_tokens": 874,
+            "completion_tokens": 222
+          }
+        },
+        {
+          "step_id": "s03-research-splitter",
+          "agent_role": "research-splitter",
+          "task_id": "split-1",
+          "session_id": "demo-session-03",
+          "objective": "Recorded research-splitter run for the e-commerce and PatchPilot demo mission",
+          "expected_output_schema": {
+            "groups": "array"
+          },
+          "allowed_write_scopes": [],
+          "recorded_output": {
+            "summary": "Split research into two domains.",
+            "structured_output": {
+              "groups": [
+                {
+                  "group_slug": "catalog"
+                },
+                {
+                  "group_slug": "checkout"
+                }
+              ]
+            },
+            "artifacts_written": [],
+            "outstanding_items": []
+          },
+          "hub_writes": [],
+          "events": [
+            {
+              "event_type": "agent_completed",
+              "payload": {
+                "agent_role": "research-splitter",
+                "summary": "Split research into two domains."
+              }
+            }
+          ],
+          "passport": {
+            "packet_sha256": "0303030303030303030303030303030303030303030303030303030303030303",
+            "grant_ids": [],
+            "tools_invoked": [
+              "hub.read"
+            ],
+            "evidence_refs": [
+              "step:3"
+            ],
+            "started_at": "2026-03-01T09:00:30+00:00",
+            "completed_at": "2026-03-01T09:00:38+00:00",
+            "status": "COMPLETED",
+            "policy_decisions": [
+              "ALLOW"
+            ],
+            "prompt_tokens": 911,
+            "completion_tokens": 233
+          }
+        },
+        {
+          "step_id": "s04-split-verifier",
+          "agent_role": "split-verifier",
+          "task_id": "split-verify-1",
+          "session_id": "demo-session-04",
+          "objective": "Recorded split-verifier run for the e-commerce and PatchPilot demo mission",
+          "expected_output_schema": {
+            "passed": "boolean",
+            "defects": "array"
+          },
+          "allowed_write_scopes": [],
+          "recorded_output": {
+            "summary": "Caught a missing decomposition.",
+            "structured_output": {
+              "passed": false,
+              "defects": [
+                {
+                  "code": "MISSING_DOMAIN",
+                  "detail": "Payments are absent"
+                }
+              ]
+            },
+            "artifacts_written": [],
+            "outstanding_items": []
+          },
+          "hub_writes": [],
+          "events": [
+            {
+              "event_type": "agent_completed",
+              "payload": {
+                "agent_role": "split-verifier",
+                "summary": "Caught a missing decomposition."
+              }
+            }
+          ],
+          "passport": {
+            "packet_sha256": "0404040404040404040404040404040404040404040404040404040404040404",
+            "grant_ids": [],
+            "tools_invoked": [
+              "hub.read"
+            ],
+            "evidence_refs": [
+              "step:4"
+            ],
+            "started_at": "2026-03-01T09:00:40+00:00",
+            "completed_at": "2026-03-01T09:00:48+00:00",
+            "status": "COMPLETED",
+            "policy_decisions": [
+              "ALLOW"
+            ],
+            "prompt_tokens": 948,
+            "completion_tokens": 244
+          }
+        },
+        {
+          "step_id": "s05-research-splitter",
+          "agent_role": "research-splitter",
+          "task_id": "split-fix-1",
+          "session_id": "demo-session-05",
+          "objective": "Recorded research-splitter run for the e-commerce and PatchPilot demo mission",
+          "expected_output_schema": {
+            "groups": "array"
+          },
+          "allowed_write_scopes": [],
+          "recorded_output": {
+            "summary": "Added the missing payments branch.",
+            "structured_output": {
+              "groups": [
+                {
+                  "group_slug": "payments"
+                }
+              ]
+            },
+            "artifacts_written": [],
+            "outstanding_items": []
+          },
+          "hub_writes": [
+            {
+              "zone": "SUMMARY_NOTES",
+              "branch_path": "research/payments",
+              "content": "Verified payments summary: provider-hosted checkout, refunds reconcile nightly.",
+              "author_agent_id": "sub-payments",
+              "author_role": "SUBMASTER"
+            }
+          ],
+          "events": [
+            {
+              "event_type": "agent_completed",
+              "payload": {
+                "agent_role": "research-splitter",
+                "summary": "Added the missing payments branch."
+              }
+            }
+          ],
+          "passport": {
+            "packet_sha256": "0505050505050505050505050505050505050505050505050505050505050505",
+            "grant_ids": [],
+            "tools_invoked": [
+              "hub.read"
+            ],
+            "evidence_refs": [
+              "step:5"
+            ],
+            "started_at": "2026-03-01T09:00:50+00:00",
+            "completed_at": "2026-03-01T09:00:58+00:00",
+            "status": "COMPLETED",
+            "policy_decisions": [
+              "ALLOW"
+            ],
+            "prompt_tokens": 985,
+            "completion_tokens": 255
+          }
+        },
+        {
+          "step_id": "s06-split-verifier",
+          "agent_role": "split-verifier",
+          "task_id": "split-verify-2",
+          "session_id": "demo-session-06",
+          "objective": "Recorded split-verifier run for the e-commerce and PatchPilot demo mission",
+          "expected_output_schema": {
+            "passed": "boolean",
+            "defects": "array"
+          },
+          "allowed_write_scopes": [],
+          "recorded_output": {
+            "summary": "Independent re-verification passed.",
+            "structured_output": {
+              "passed": true,
+              "defects": []
+            },
+            "artifacts_written": [],
+            "outstanding_items": []
+          },
+          "hub_writes": [],
+          "events": [
+            {
+              "event_type": "agent_completed",
+              "payload": {
+                "agent_role": "split-verifier",
+                "summary": "Independent re-verification passed."
+              }
+            }
+          ],
+          "passport": {
+            "packet_sha256": "0606060606060606060606060606060606060606060606060606060606060606",
+            "grant_ids": [],
+            "tools_invoked": [
+              "hub.read"
+            ],
+            "evidence_refs": [
+              "step:6"
+            ],
+            "started_at": "2026-03-01T09:01:00+00:00",
+            "completed_at": "2026-03-01T09:01:08+00:00",
+            "status": "COMPLETED",
+            "policy_decisions": [
+              "ALLOW"
+            ],
+            "prompt_tokens": 1022,
+            "completion_tokens": 266
+          }
+        },
+        {
+          "step_id": "s07-researcher",
+          "agent_role": "researcher",
+          "task_id": "point-research-1",
+          "session_id": "demo-session-07",
+          "objective": "Recorded researcher run for the e-commerce and PatchPilot demo mission",
+          "expected_output_schema": {
+            "recommendation": "string"
+          },
+          "allowed_write_scopes": [],
+          "recorded_output": {
+            "summary": "Researched password hashing.",
+            "structured_output": {
+              "recommendation": "Use Argon2id for password hashing"
+            },
+            "artifacts_written": [],
+            "outstanding_items": []
+          },
+          "hub_writes": [],
+          "events": [
+            {
+              "event_type": "agent_completed",
+              "payload": {
+                "agent_role": "researcher",
+                "summary": "Researched password hashing."
+              }
+            }
+          ],
+          "passport": {
+            "packet_sha256": "0707070707070707070707070707070707070707070707070707070707070707",
+            "grant_ids": [],
+            "tools_invoked": [
+              "hub.read"
+            ],
+            "evidence_refs": [
+              "step:7"
+            ],
+            "started_at": "2026-03-01T09:01:10+00:00",
+            "completed_at": "2026-03-01T09:01:18+00:00",
+            "status": "COMPLETED",
+            "policy_decisions": [
+              "ALLOW"
+            ],
+            "prompt_tokens": 1059,
+            "completion_tokens": 277
+          }
+        },
+        {
+          "step_id": "s08-challenger",
+          "agent_role": "challenger",
+          "task_id": "point-challenge-1",
+          "session_id": "demo-session-08",
+          "objective": "Recorded challenger run for the e-commerce and PatchPilot demo mission",
+          "expected_output_schema": {
+            "disposition": "string"
+          },
+          "allowed_write_scopes": [],
+          "recorded_output": {
+            "summary": "Found a better alternative.",
+            "structured_output": {
+              "disposition": "IMPROVEMENT_REQUIRED"
+            },
+            "artifacts_written": [],
+            "outstanding_items": []
+          },
+          "hub_writes": [],
+          "events": [
+            {
+              "event_type": "agent_completed",
+              "payload": {
+                "agent_role": "challenger",
+                "summary": "Found a better alternative."
+              }
+            }
+          ],
+          "passport": {
+            "packet_sha256": "0808080808080808080808080808080808080808080808080808080808080808",
+            "grant_ids": [],
+            "tools_invoked": [
+              "hub.read"
+            ],
+            "evidence_refs": [
+              "step:8"
+            ],
+            "started_at": "2026-03-01T09:01:20+00:00",
+            "completed_at": "2026-03-01T09:01:28+00:00",
+            "status": "COMPLETED",
+            "policy_decisions": [
+              "ALLOW"
+            ],
+            "prompt_tokens": 1096,
+            "completion_tokens": 288
+          }
+        },
+        {
+          "step_id": "s09-research-fixer",
+          "agent_role": "research-fixer",
+          "task_id": "point-fix-1",
+          "session_id": "demo-session-09",
+          "objective": "Recorded research-fixer run for the e-commerce and PatchPilot demo mission",
+          "expected_output_schema": {
+            "recommendation": "string"
+          },
+          "allowed_write_scopes": [],
+          "recorded_output": {
+            "summary": "Applied the improvement.",
+            "structured_output": {
+              "recommendation": "Use Argon2id with a pepper"
+            },
+            "artifacts_written": [],
+            "outstanding_items": []
+          },
+          "hub_writes": [],
+          "events": [
+            {
+              "event_type": "agent_completed",
+              "payload": {
+                "agent_role": "research-fixer",
+                "summary": "Applied the improvement."
+              }
+            }
+          ],
+          "passport": {
+            "packet_sha256": "0909090909090909090909090909090909090909090909090909090909090909",
+            "grant_ids": [],
+            "tools_invoked": [
+              "hub.read"
+            ],
+            "evidence_refs": [
+              "step:9"
+            ],
+            "started_at": "2026-03-01T09:01:30+00:00",
+            "completed_at": "2026-03-01T09:01:38+00:00",
+            "status": "COMPLETED",
+            "policy_decisions": [
+              "ALLOW"
+            ],
+            "prompt_tokens": 1133,
+            "completion_tokens": 299
+          }
+        },
+        {
+          "step_id": "s10-permission-agent",
+          "agent_role": "permission-agent",
+          "task_id": "permission-1",
+          "session_id": "demo-session-10",
+          "objective": "Recorded permission-agent run for the e-commerce and PatchPilot demo mission",
+          "expected_output_schema": {
+            "outcome": "string",
+            "rationale": "string"
+          },
+          "allowed_write_scopes": [],
+          "recorded_output": {
+            "summary": "Denied raw out-of-branch read, pointed to a safe summary.",
+            "structured_output": {
+              "outcome": "ALTERNATIVE",
+              "rationale": "Use the verified payments summary instead of raw research"
+            },
+            "artifacts_written": [],
+            "outstanding_items": []
+          },
+          "hub_writes": [],
+          "events": [
+            {
+              "event_type": "agent_completed",
+              "payload": {
+                "agent_role": "permission-agent",
+                "summary": "Denied raw out-of-branch read, pointed to a safe summary."
+              }
+            }
+          ],
+          "passport": {
+            "packet_sha256": "0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a",
+            "grant_ids": [],
+            "tools_invoked": [
+              "hub.read"
+            ],
+            "evidence_refs": [
+              "step:10"
+            ],
+            "started_at": "2026-03-01T09:01:40+00:00",
+            "completed_at": "2026-03-01T09:01:48+00:00",
+            "status": "COMPLETED",
+            "policy_decisions": [
+              "ALLOW"
+            ],
+            "prompt_tokens": 1170,
+            "completion_tokens": 310
+          }
+        },
+        {
+          "step_id": "s11-mission-guardian",
+          "agent_role": "mission-guardian",
+          "task_id": "guardian-1",
+          "session_id": "demo-session-11",
+          "objective": "Recorded mission-guardian run for the e-commerce and PatchPilot demo mission",
+          "expected_output_schema": {
+            "findings": "array"
+          },
+          "allowed_write_scopes": [],
+          "recorded_output": {
+            "summary": "Reported off-scope drift without fixing it.",
+            "structured_output": {
+              "findings": [
+                {
+                  "alert_id": "drift-1",
+                  "confirmed": true,
+                  "finding_type": "MISSION_DRIFT"
+                }
+              ]
+            },
+            "artifacts_written": [],
+            "outstanding_items": []
+          },
+          "hub_writes": [],
+          "events": [
+            {
+              "event_type": "agent_completed",
+              "payload": {
+                "agent_role": "mission-guardian",
+                "summary": "Reported off-scope drift without fixing it."
+              }
+            }
+          ],
+          "passport": {
+            "packet_sha256": "0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b",
+            "grant_ids": [],
+            "tools_invoked": [
+              "hub.read"
+            ],
+            "evidence_refs": [
+              "step:11"
+            ],
+            "started_at": "2026-03-01T09:01:50+00:00",
+            "completed_at": "2026-03-01T09:01:58+00:00",
+            "status": "COMPLETED",
+            "policy_decisions": [
+              "ALLOW"
+            ],
+            "prompt_tokens": 1207,
+            "completion_tokens": 321
+          }
+        },
+        {
+          "step_id": "s12-verifier",
+          "agent_role": "verifier",
+          "task_id": "issue-verify-1",
+          "session_id": "demo-session-12",
+          "objective": "Recorded verifier run for the e-commerce and PatchPilot demo mission",
+          "expected_output_schema": {
+            "passed": "boolean",
+            "summary": "string"
+          },
+          "allowed_write_scopes": [],
+          "recorded_output": {
+            "summary": "Independently verified the specialist fix.",
+            "structured_output": {
+              "passed": true,
+              "summary": "Fix confirmed"
+            },
+            "artifacts_written": [],
+            "outstanding_items": []
+          },
+          "hub_writes": [],
+          "events": [
+            {
+              "event_type": "agent_completed",
+              "payload": {
+                "agent_role": "verifier",
+                "summary": "Independently verified the specialist fix."
+              }
+            }
+          ],
+          "passport": {
+            "packet_sha256": "0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c",
+            "grant_ids": [],
+            "tools_invoked": [
+              "hub.read"
+            ],
+            "evidence_refs": [
+              "step:12"
+            ],
+            "started_at": "2026-03-01T09:02:00+00:00",
+            "completed_at": "2026-03-01T09:02:08+00:00",
+            "status": "COMPLETED",
+            "policy_decisions": [
+              "ALLOW"
+            ],
+            "prompt_tokens": 1244,
+            "completion_tokens": 332
+          }
+        },
+        {
+          "step_id": "s13-architect",
+          "agent_role": "architect",
+          "task_id": "architecture-1",
+          "session_id": "demo-session-13",
+          "objective": "Recorded architect run for the e-commerce and PatchPilot demo mission",
+          "expected_output_schema": {
+            "summary": "string"
+          },
+          "allowed_write_scopes": [],
+          "recorded_output": {
+            "summary": "Locked architecture version 1.",
+            "structured_output": {
+              "summary": "Layered shop with catalog and payments modules"
+            },
+            "artifacts_written": [],
+            "outstanding_items": []
+          },
+          "hub_writes": [],
+          "events": [
+            {
+              "event_type": "agent_completed",
+              "payload": {
+                "agent_role": "architect",
+                "summary": "Locked architecture version 1."
+              }
+            }
+          ],
+          "passport": {
+            "packet_sha256": "0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d",
+            "grant_ids": [],
+            "tools_invoked": [
+              "hub.read"
+            ],
+            "evidence_refs": [
+              "step:13"
+            ],
+            "started_at": "2026-03-01T09:02:10+00:00",
+            "completed_at": "2026-03-01T09:02:18+00:00",
+            "status": "COMPLETED",
+            "policy_decisions": [
+              "ALLOW"
+            ],
+            "prompt_tokens": 1281,
+            "completion_tokens": 343
+          }
+        },
+        {
+          "step_id": "s14-ai-scheduler",
+          "agent_role": "ai-scheduler",
+          "task_id": "schedule-1",
+          "session_id": "demo-session-14",
+          "objective": "Recorded ai-scheduler run for the e-commerce and PatchPilot demo mission",
+          "expected_output_schema": {
+            "waves": "array"
+          },
+          "allowed_write_scopes": [],
+          "recorded_output": {
+            "summary": "Proposed two waves under C_max.",
+            "structured_output": {
+              "waves": [
+                [
+                  "t-catalog"
+                ],
+                [
+                  "t-payments"
+                ]
+              ]
+            },
+            "artifacts_written": [],
+            "outstanding_items": []
+          },
+          "hub_writes": [],
+          "events": [
+            {
+              "event_type": "agent_completed",
+              "payload": {
+                "agent_role": "ai-scheduler",
+                "summary": "Proposed two waves under C_max."
+              }
+            }
+          ],
+          "passport": {
+            "packet_sha256": "0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e",
+            "grant_ids": [],
+            "tools_invoked": [
+              "hub.read"
+            ],
+            "evidence_refs": [
+              "step:14"
+            ],
+            "started_at": "2026-03-01T09:02:20+00:00",
+            "completed_at": "2026-03-01T09:02:28+00:00",
+            "status": "COMPLETED",
+            "policy_decisions": [
+              "ALLOW"
+            ],
+            "prompt_tokens": 1318,
+            "completion_tokens": 354
+          }
+        },
+        {
+          "step_id": "s15-implementer",
+          "agent_role": "implementer",
+          "task_id": "implement-1",
+          "session_id": "demo-session-15",
+          "objective": "Recorded implementer run for the e-commerce and PatchPilot demo mission",
+          "expected_output_schema": {
+            "status": "string"
+          },
+          "allowed_write_scopes": [],
+          "recorded_output": {
+            "summary": "Implemented the catalog task in an isolated worktree.",
+            "structured_output": {
+              "status": "DONE"
+            },
+            "artifacts_written": [],
+            "outstanding_items": []
+          },
+          "hub_writes": [],
+          "events": [
+            {
+              "event_type": "agent_completed",
+              "payload": {
+                "agent_role": "implementer",
+                "summary": "Implemented the catalog task in an isolated worktree."
+              }
+            }
+          ],
+          "passport": {
+            "packet_sha256": "0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f",
+            "grant_ids": [],
+            "tools_invoked": [
+              "hub.read"
+            ],
+            "evidence_refs": [
+              "step:15"
+            ],
+            "started_at": "2026-03-01T09:02:30+00:00",
+            "completed_at": "2026-03-01T09:02:38+00:00",
+            "status": "COMPLETED",
+            "policy_decisions": [
+              "ALLOW"
+            ],
+            "prompt_tokens": 1355,
+            "completion_tokens": 365
+          }
+        },
+        {
+          "step_id": "s16-qa-agent",
+          "agent_role": "qa-agent",
+          "task_id": "qa-1",
+          "session_id": "demo-session-16",
+          "objective": "Recorded qa-agent run for the e-commerce and PatchPilot demo mission",
+          "expected_output_schema": {
+            "passed": "boolean",
+            "findings": "array"
+          },
+          "allowed_write_scopes": [],
+          "recorded_output": {
+            "summary": "Point QA passed.",
+            "structured_output": {
+              "passed": true,
+              "findings": []
+            },
+            "artifacts_written": [],
+            "outstanding_items": []
+          },
+          "hub_writes": [],
+          "events": [
+            {
+              "event_type": "agent_completed",
+              "payload": {
+                "agent_role": "qa-agent",
+                "summary": "Point QA passed."
+              }
+            }
+          ],
+          "passport": {
+            "packet_sha256": "1010101010101010101010101010101010101010101010101010101010101010",
+            "grant_ids": [],
+            "tools_invoked": [
+              "hub.read"
+            ],
+            "evidence_refs": [
+              "step:16"
+            ],
+            "started_at": "2026-03-01T09:02:40+00:00",
+            "completed_at": "2026-03-01T09:02:48+00:00",
+            "status": "COMPLETED",
+            "policy_decisions": [
+              "ALLOW"
+            ],
+            "prompt_tokens": 1392,
+            "completion_tokens": 376
+          }
+        },
+        {
+          "step_id": "s17-final-verifier",
+          "agent_role": "final-verifier",
+          "task_id": "final-1",
+          "session_id": "demo-session-17",
+          "objective": "Recorded final-verifier run for the e-commerce and PatchPilot demo mission",
+          "expected_output_schema": {
+            "passed": "boolean",
+            "findings": "array"
+          },
+          "allowed_write_scopes": [],
+          "recorded_output": {
+            "summary": "Final Mission Verifier signed off.",
+            "structured_output": {
+              "passed": true,
+              "findings": []
+            },
+            "artifacts_written": [],
+            "outstanding_items": []
+          },
+          "hub_writes": [],
+          "events": [
+            {
+              "event_type": "agent_completed",
+              "payload": {
+                "agent_role": "final-verifier",
+                "summary": "Final Mission Verifier signed off."
+              }
+            }
+          ],
+          "passport": {
+            "packet_sha256": "1111111111111111111111111111111111111111111111111111111111111111",
+            "grant_ids": [],
+            "tools_invoked": [
+              "hub.read"
+            ],
+            "evidence_refs": [
+              "step:17"
+            ],
+            "started_at": "2026-03-01T09:02:50+00:00",
+            "completed_at": "2026-03-01T09:02:58+00:00",
+            "status": "COMPLETED",
+            "policy_decisions": [
+              "ALLOW"
+            ],
+            "prompt_tokens": 1429,
+            "completion_tokens": 387
+          }
+        }
+      ]
+    }
+  ]
+}
