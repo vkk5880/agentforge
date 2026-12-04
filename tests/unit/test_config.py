@@ -51,9 +51,9 @@ def test_bounds(monkeypatch: pytest.MonkeyPatch) -> None:
 
 def test_manifest_keys() -> None:
     data = json.loads((ROOT / "app.json").read_text())
-    for key in ("name", "slug", "version", "license", "agentsDir", "backend"):
+    for key in ("name", "version", "displayName", "description", "license", "agents", "backend"):
         assert key in data
-    assert data["slug"] == "agentforge"
+    assert data["name"] == "agentforge"
 
 
 def test_all_dependencies_pinned() -> None:

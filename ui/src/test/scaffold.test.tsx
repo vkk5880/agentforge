@@ -61,6 +61,18 @@ describe("AgentForgeApiClient", () => {
     expect(second["X-Agent-Id"]).toBe("mission-control-ui");
   });
 
+  it("never puts an owner token in browser requests; the dev proxy adds it", async () => {
+    const fetchMock = vi.fn().mockImplementation(() => Promise.resolve(jsonResponse([])));
+    vi.stubGlobal("fetch", fetchMock);
+    const client = new AgentForgeApiClient("");
+    await client.getRoleSettings("master");
+    await client.listMissions();
+    for (const call of fetchMock.mock.calls) {
+      const headers = (call[1] as RequestInit).headers as Record<string, string>;
+      expect(Object.keys(headers).map((k) => k.toLowerCase())).not.toContain("x-owner-token");
+    }
+  });
+
   it("raises typed ApiError for 403, 404 and 422 payloads", async () => {
     const client = new AgentForgeApiClient("");
     const cases: [number, unknown, string][] = [
@@ -198,16 +210,16 @@ describe("subscribeMissionStream", () => {
 });
 
 describe("Layout", () => {
-  it("shows all 7 sections, marks the active one and invokes navigation", () => {
+  it("shows all 8 sections, marks the active one and invokes navigation", () => {
     const onNavigate = vi.fn();
     render(
       <Layout activeRoute="tasks" missionId={null} connectionState="connected" onNavigate={onNavigate}>
         <p>body</p>
       </Layout>,
     );
-    expect(NAV_ITEMS).toHaveLength(7);
+    expect(NAV_ITEMS).toHaveLength(8);
     const nav = screen.getByRole("navigation");
-    expect(nav.querySelectorAll("button")).toHaveLength(7);
+    expect(nav.querySelectorAll("button")).toHaveLength(8);
     expect(screen.getByRole("button", { name: "Task Explorer" })).toHaveAttribute(
       "aria-current",
       "page",

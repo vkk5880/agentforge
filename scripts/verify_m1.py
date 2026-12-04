@@ -16,7 +16,7 @@ AGENTS = ROOT / "agents"
 RUNTIME = BACKEND / "agent_runtime"
 
 PIN = re.compile(r"^[A-Za-z0-9_.\-\[\]]+==[0-9][A-Za-z0-9_.+!]*$")
-APP_KEYS = ("name", "slug", "version", "license", "agentsDir", "backend")
+APP_KEYS = ("name", "version", "displayName", "description", "agents", "backend", "permissions")
 FLAGS = ("include_memory", "include_lessons", "include_project", "keep")
 
 CONTRACT_SYMBOLS: dict[str, list[str]] = {
@@ -94,6 +94,26 @@ class GateError(Exception):
     pass
 
 
+def _policy_problems(role: str, label: str) -> list[str]:
+    """Check the agent file and the backend-owned role policy through the real loader."""
+    if str(ROOT) not in sys.path:
+        sys.path.insert(0, str(ROOT))
+    from backend.agent_runtime import load_role_manifest
+
+    try:
+        manifest = load_role_manifest(AGENTS, role)
+    except Exception as exc:  # noqa: BLE001 - any load failure is a gate failure
+        return [f"{label} is not a valid one-shot fresh role manifest: {exc}"]
+    problems: list[str] = []
+    if manifest.execution_mode != "one_shot_fresh":
+        problems.append(f"{label} is not a one-shot fresh role manifest")
+    if manifest.context_policy.model_dump() != dict.fromkeys(FLAGS, False):
+        problems.append(f"{label} context policy must set all flags to false")
+    if manifest.allow_session_continuation is not False:
+        problems.append(f"{label} must forbid session continuation")
+    return problems
+
+
 def _rel(path: Path) -> str:
     return str(path.relative_to(ROOT))
 
@@ -104,11 +124,8 @@ def gate_manifests_and_pins() -> None:
         app = json.loads((ROOT / "app.json").read_text(encoding="utf-8"))
         errors += [f"app.json missing key {k!r}" for k in APP_KEYS if k not in app]
         for role in ("master", "clarifier"):
-            data = json.loads((AGENTS / f"{role}.json").read_text(encoding="utf-8"))
-            if data.get("role") != role or data.get("executionMode") != "one_shot_fresh":
-                errors.append(f"agents/{role}.json is not a one-shot fresh role manifest")
-            if data.get("contextPolicy") != dict.fromkeys(FLAGS, False):
-                errors.append(f"agents/{role}.json contextPolicy must set all flags to false")
+            json.loads((AGENTS / f"{role}.json").read_text(encoding="utf-8"))
+            errors += _policy_problems(role, f"agents/{role}.json")
     except (OSError, ValueError) as exc:
         errors.append(f"manifest unreadable: {exc}")
     lines = [

@@ -26,7 +26,9 @@ from backend.research_engine.point_challenger_loop import (
     ChallengerAssessment,
     ChallengerDisposition,
 )
+from backend.settings_engine.provider import RoleSettingsReader
 
+PLANNER_ROLE = "implementation-planner"
 PLAN_SCHEMA = {"sections": "array"}
 VERIFY_SCHEMA = {"passed": "boolean", "defects": "array", "uncovered_domains": "array"}
 CHALLENGE_SCHEMA = {
@@ -202,19 +204,25 @@ class ImplementationPlannerLoop:
         session: AsyncSession,
         launcher: AgentLauncherProtocol,
         authority: ArchitectAuthorityService | None = None,
+        settings_reader: RoleSettingsReader | None = None,
     ) -> None:
         self._session = session
         self._launcher = launcher
         self._authority = authority or ArchitectAuthorityService(session, launcher)
         self._issues = IssueHubRepository(session)
+        self._settings = settings_reader
 
     async def generate_verified_plan(
         self,
         mission_id: str,
         arch_lock: ArchitectureLockRecord,
         replan_directive: ReplanDirective | None = None,
-        max_retries: int = 3,
+        max_retries: int | None = None,
     ) -> VerifiedImplementationPlan:
+        if max_retries is None:
+            max_retries = 3
+            if self._settings is not None:
+                max_retries = (await self._settings.effective(PLANNER_ROLE)).max_retries
         if arch_lock.status != "LOCKED":
             raise ArchitectureNotLockedError("planning requires a LOCKED architecture record")
         if max_retries < 1:

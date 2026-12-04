@@ -7,7 +7,7 @@ controller, the hub ACL, the Permission Agent review, the Guardian, the architec
 schedulers, a real git worktree worker, the five-level QA pyramid, passports and Time-Machine
 Replay. Only the Kiro gateway is scripted (tests.e2e.support.studio).
 
-The script wipes the run directory first, writes the SQLite database and a scratch git repository
+The script wipes the run directory first, writes the SQLite database and a throwaway git repository
 into it, and records the generated mission ids in ``ids.json`` for the specs.
 """
 
@@ -23,7 +23,7 @@ from typing import Any
 
 import httpx
 from pydantic import BaseModel
-from sqlalchemy import update
+from sqlalchemy import select, update
 
 from backend.agent_runtime import FreshAgentLauncher
 from backend.api.missions import get_gateway_client
@@ -38,6 +38,7 @@ from backend.monitoring import (
     ModelRateCard,
     PassportService,
 )
+from backend.monitoring.agent_passport import PassportRow, passport_id_for
 from backend.orchestration import (
     AdaptiveSchedulerCoordinator,
     CapacityEnvelope,
@@ -89,9 +90,12 @@ class AuditedLauncher:
         return self._inner.gateway
 
     async def launch_fresh_agent(
-        self, packet: AgentTaskPacket, output_model: type[BaseModel] | None = None
+        self,
+        packet: AgentTaskPacket,
+        output_model: type[BaseModel] | None = None,
+        **options: Any,
     ) -> AgentExecutionResult:
-        result = await self._inner.launch_fresh_agent(packet, output_model)
+        result = await self._inner.launch_fresh_agent(packet, output_model, **options)
         self.calls.append((packet, result))
         return result
 
@@ -358,6 +362,12 @@ async def record_audit_and_passports(
                         session_terminated=result.session_terminated,
                     )
                 )
+            if await s.scalar(
+                select(PassportRow.id).where(
+                    PassportRow.passport_id == passport_id_for(packet.mission_id, result.run_id)
+                )
+            ):
+                continue  # already recorded by the production launcher path
             await service.record_passport(
                 packet.mission_id,
                 result.run_id,

@@ -18,6 +18,7 @@ from backend.research_engine.research_verifier import (
 )
 from tests.fixtures.research_seed import make_charter
 from tests.fixtures.scripted_launcher import ScriptedLauncher, mode_of
+from tests.fixtures.static_settings import StaticSettingsReader
 
 AGENTS = Path(__file__).resolve().parents[2] / "agents"
 M = "m-verify"
@@ -172,6 +173,17 @@ async def test_exhausted_rounds_open_mandatory_issue(session: AsyncSession) -> N
     issue = await IssueHubRepository(session).get_issue(M, result.escalated_issue_id)
     assert issue.severity is IssueSeverity.MANDATORY and issue.issue_type is IssueType.RESEARCH_GAP
     assert issue.status is IssueStatus.OPEN
+
+
+async def test_saved_role_settings_set_the_challenge_rounds(session: AsyncSession) -> None:
+    service, researcher, _ = build(
+        session,
+        [{"verdict": "RESEARCH_REQUIRED", "warnings": [], "unresolved_topics": ["Tax"]}] * 3,
+    )
+    service._settings = StaticSettingsReader(max_challenge_rounds=3)
+    path = await seed(researcher)
+    result = await service.verify_broad_research(M, make_charter(M), path)
+    assert result.rounds_used == 3 and result.escalated_issue_id
 
 
 async def test_master_gap_triggers_research_without_verifier_run(session: AsyncSession) -> None:

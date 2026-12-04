@@ -28,6 +28,7 @@ from backend.research_engine.integrator import (
     ResearchIntegrator,
 )
 from backend.research_engine.point_challenger_loop import FinalizedResearchPoint
+from tests.fixtures.manifest_view import manifest_view
 from tests.fixtures.research_seed import make_charter, seed_charter
 from tests.fixtures.scripted_launcher import ScriptedLauncher, mode_of
 
@@ -125,7 +126,7 @@ async def setup(
 
 
 def test_integrator_manifest_requires_three_outputs() -> None:
-    data = json.loads((AGENTS / "research-integrator.json").read_text())
+    data = manifest_view(AGENTS, "research-integrator")
     assert data["role"] == "research-integrator" and data["executionMode"] == "one_shot_fresh"
     assert data["contextPolicy"] == dict.fromkeys(FLAGS, False)
     assert data["allowSessionContinuation"] is False

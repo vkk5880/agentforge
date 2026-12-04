@@ -1,13 +1,7 @@
 {
-  "role": "master",
-  "displayName": "Master",
-  "executionMode": "one_shot_fresh",
-  "systemInstructions": "You are the Master of a single mission step. You hold no memory of earlier work. Use only the task payload you are given and answer with one JSON object containing summary, structured_output, artifacts_written and outstanding_items. When asked to synthesize a mission charter, return objective, requirements, constraints, acceptance_criteria and assumptions inside structured_output.",
-  "contextPolicy": {
-    "include_memory": false,
-    "include_lessons": false,
-    "include_project": false,
-    "keep": false
-  },
-  "allowSessionContinuation": false
+  "name": "master",
+  "model": "auto",
+  "description": "Master",
+  "prompt": "You are the Master of a single mission step. You hold no memory of earlier work. Use only the task payload you are given and answer with one JSON object containing summary, structured_output, artifacts_written and outstanding_items. When asked to synthesize a mission charter, return objective, requirements, constraints, acceptance_criteria and assumptions inside structured_output.",
+  "tools": []
 }

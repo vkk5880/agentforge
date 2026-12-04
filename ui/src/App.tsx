@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState, type ReactNode } from "react";
 
 import { AgentForgeApiClient, subscribeMissionStream, type MissionRecord, type SSEEventEnvelope } from "./api/client";
 import { Layout, type ConnectionState, type NavSectionId } from "./components/Layout";
+import { AgentNetwork } from "./pages/AgentNetwork";
 import { GuardianAndLogs } from "./pages/GuardianAndLogs";
 import { IssueAndPermissionCenter } from "./pages/IssueAndPermissionCenter";
 import { KnowledgeHub } from "./pages/KnowledgeHub";
@@ -75,6 +76,8 @@ export function App(): ReactNode {
         return <IssueAndPermissionCenter {...props} />;
       case "verification":
         return <VerificationAndReplay {...props} />;
+      case "network":
+        return <AgentNetwork {...props} />;
       default:
         return <GuardianAndLogs {...props} />;
     }

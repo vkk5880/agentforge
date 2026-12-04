@@ -18,6 +18,9 @@ EventType = Literal[
     "permission_decided",
     "guardian_alert",
     "passport_recorded",
+    "graph.node_updated",
+    "graph.edge_added",
+    "graph.setting_changed",
     "heartbeat",
 ]
 
@@ -72,6 +75,17 @@ class MissionEventBroadcaster:
                 return events[index + 1 :]
         return events
 
+    async def publish_to_active_missions(
+        self, event_type: EventType, payload: dict[str, Any]
+    ) -> int:
+        """Send a system-wide change (settings, ACL) to every mission with a live stream."""
+        mission_ids = sorted(set(self._subscribers) | set(self._history))
+        for mission_id in mission_ids:
+            await self.publish(
+                SSEEventEnvelope(mission_id=mission_id, event_type=event_type, payload=payload)
+            )
+        return len(mission_ids)
+
     async def publish(self, event: SSEEventEnvelope) -> None:
         if event.event_type != "heartbeat":
             history = self._history.setdefault(event.mission_id, deque(maxlen=self._history_bound))
@@ -80,3 +94,14 @@ class MissionEventBroadcaster:
             if queue.full():
                 queue.get_nowait()  # a slow consumer loses its oldest frame, never blocks others
             queue.put_nowait(event)
+
+
+async def publish_session_event(
+    session: Any, mission_id: str, event_type: EventType, payload: dict[str, Any]
+) -> None:
+    """Publish through the broadcaster the API layer attached to the request session, if any."""
+    broadcaster = session.info.get("broadcaster")
+    if isinstance(broadcaster, MissionEventBroadcaster):
+        await broadcaster.publish(
+            SSEEventEnvelope(mission_id=mission_id, event_type=event_type, payload=payload)
+        )

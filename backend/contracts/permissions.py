@@ -11,6 +11,10 @@ from backend.contracts.mission import NonBlank
 
 _FROZEN = ConfigDict(extra="forbid", frozen=True)
 _CONTROL = re.compile(r"[\x00-\x1f\x7f]")
+_SECRET_SEGMENT = re.compile(
+    r"(^\.env|secret|credential|passw(or)?d|private[_-]?key|id_rsa|\.pem$|\.key$)", re.IGNORECASE
+)
+_PROTECTED_ROOTS = (("tests", "baseline"),)
 
 
 class HubZone(StrEnum):
@@ -55,6 +59,18 @@ def normalize_branch_path(value: str) -> str:
     if any(s in {".", ".."} for s in segments):
         raise ValueError(f"path has traversal segments: {value!r}")
     return "/".join(segments)
+
+
+def protected_path_reason(path: str) -> str | None:
+    """Why a normalized path can never be granted to anyone, or None when it may be."""
+    segments = path.split("/")
+    lowered = [s.lower() for s in segments]
+    for root in _PROTECTED_ROOTS:
+        if any(lowered[i : i + len(root)] == list(root) for i in range(len(lowered))):
+            return "protected baseline paths cannot be granted"
+    if any(_SECRET_SEGMENT.search(s) for s in segments):
+        return "secrets and credentials cannot be granted"
+    return None
 
 
 def path_within(path: str, prefix: str) -> bool:
@@ -149,3 +165,19 @@ class PermissionDecisionRecord(BaseModel):
     approved_read_prefixes: list[str] = Field(default_factory=list)
     approved_write_prefixes: list[str] = Field(default_factory=list)
     created_at: datetime | None = None
+
+
+class PermissionResolution(BaseModel):
+    """A human or Master settlement of a decision that did not approve access."""
+
+    model_config = _FROZEN
+
+    decision_id: str
+    request_id: str
+    outcome: Literal["APPROVE", "DENY", "ALTERNATIVE"]
+    rationale: str
+    alternative_summary_path: str | None = None
+    issued_grant_id: str | None = None
+    resolved_by: str
+    resolved_kind: str
+    created_at: datetime

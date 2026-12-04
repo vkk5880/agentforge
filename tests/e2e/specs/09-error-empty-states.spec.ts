@@ -55,7 +55,8 @@ test.describe("empty and error states", () => {
     await page.getByRole("button", { name: "Submit mission" }).click();
     const alert = page.getByRole("alert");
     await expect(alert).toBeVisible();
-    await expect(alert).toContainText("spawn_run failed");
+    await expect(alert).toContainText("ended with outcome 'failed'")
+    await expect(alert).toContainText("scripted gateway outage");
     await expect(page.getByRole("heading", { name: "Start a mission" })).toBeVisible();
     await expect(options).toHaveCount(before);
     expect(((await (await request.get(`${API_URL}/api/v1/missions`)).json()) as unknown[]).length).toBe(

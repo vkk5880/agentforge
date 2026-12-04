@@ -10,7 +10,8 @@ from typing import Any
 import pytest
 from pydantic import ValidationError
 
-from backend.agent_runtime import FreshAgentLauncher, OutputValidationError
+from backend.agent_runtime import FreshAgentLauncher, OutputValidationError, load_role_manifest
+from backend.agent_runtime.role_policy import ROLES
 from backend.contracts import (
     AgentExecutionResult,
     AgentRunStatus,
@@ -132,7 +133,7 @@ def test_kiro_bridge_and_spawn_run_confined_to_agent_runtime() -> None:
 def test_no_canary_tokens_in_production_dirs() -> None:
     problems = [
         f"{p.relative_to(ROOT)}: CANARY- token"
-        for p in [*_py_files(), *sorted(AGENTS.glob("*.json"))]
+        for p in [*_py_files(), *sorted(AGENTS.glob("*.json")), ROOT / "app.json"]
         if "CANARY-" in p.read_text(encoding="utf-8")
     ]
     assert not problems, "\n".join(problems)
@@ -143,14 +144,33 @@ def test_no_canary_tokens_in_production_dirs() -> None:
 
 def test_manifests_parse_and_declare_fresh_policy() -> None:
     app = json.loads((ROOT / "app.json").read_text())
-    for key in ("name", "slug", "version", "license", "agentsDir", "backend"):
+    for key in ("name", "version", "displayName", "description", "agents"):
         assert key in app
-    for role in ("master", "clarifier"):
+    for key in ("backend", "permissions"):
+        assert key in app
+    assert app["name"] == "agentforge"
+    assert app["backend"]["healthCheck"] == "/api/v1/health"
+    assert app["permissions"]["spawn"] is True
+    assert sorted(app["agents"]) == [f"agents/{r}.json" for r in sorted(ROLES)]
+    for role in ROLES:
         data = json.loads((AGENTS / f"{role}.json").read_text())
-        assert data["role"] == role
-        assert data["executionMode"] == "one_shot_fresh"
-        assert data["contextPolicy"] == dict.fromkeys(FLAGS, False)
-        assert data["allowSessionContinuation"] is False
+        assert set(data) == {"name", "model", "description", "prompt", "tools"}
+        assert data["name"] == role
+        # The isolation policy is backend-owned and identical for every role.
+        manifest = load_role_manifest(AGENTS, role)
+        assert manifest.execution_mode == "one_shot_fresh"
+        assert manifest.context_policy.model_dump() == dict.fromkeys(FLAGS, False)
+        assert manifest.allow_session_continuation is False
+
+
+def test_agent_files_cannot_carry_isolation_overrides(tmp_path: Path) -> None:
+    from backend.agent_runtime import SessionIsolationViolationError
+
+    data = json.loads((AGENTS / "master.json").read_text())
+    for extra in ("contextPolicy", "allowSessionContinuation", "executionMode"):
+        (tmp_path / "master.json").write_text(json.dumps({**data, extra: True}))
+        with pytest.raises(SessionIsolationViolationError):
+            load_role_manifest(tmp_path, "master")
 
 
 def test_all_python_dependencies_exactly_pinned() -> None:

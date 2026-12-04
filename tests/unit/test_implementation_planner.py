@@ -6,7 +6,7 @@ import pytest
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from backend.agent_runtime import RoleManifest
+from backend.agent_runtime import load_role_manifest
 from backend.architect import ArchitectAuthorityService, ReplanDirective
 from backend.contracts.architecture import (
     ArchitectureLockRecord,
@@ -28,6 +28,7 @@ from tests.fixtures.m4_seed import (
     seed_research,
 )
 from tests.fixtures.scripted_launcher import ScriptedLauncher, mode_of
+from tests.fixtures.static_settings import StaticSettingsReader
 
 AGENTS = Path(__file__).resolve().parents[2] / "agents"
 
@@ -302,6 +303,23 @@ async def test_exhausted_retries_escalate_with_a_mandatory_issue(session: AsyncS
     assert launcher.packets_for("plan-challenge") == []
 
 
+async def test_saved_role_settings_set_the_retry_limit(session: AsyncSession) -> None:
+    failing = {
+        "passed": False,
+        "defects": [{"code": "WEAK_GATE", "group_slug": "payments", "detail": "gate unmeasurable"}],
+        "uncovered_domains": [],
+    }
+    handler = make_handler(
+        [plan_payload()], [failing], fixes=[{"sections": [section_payload("payments")]}]
+    )
+    launcher, lock = await setup(session, handler)
+    planner = ImplementationPlannerLoop(
+        session, launcher, settings_reader=StaticSettingsReader(max_retries=2)
+    )
+    plan = await planner.generate_verified_plan(MID, lock)
+    assert plan.status == "ESCALATED" and plan.attempt_count == 2
+
+
 async def test_max_retries_must_be_positive(session: AsyncSession) -> None:
     launcher, lock = await setup(session, make_handler([plan_payload()], [PASS_REPORT]))
     with pytest.raises(ValueError):
@@ -311,9 +329,7 @@ async def test_max_retries_must_be_positive(session: AsyncSession) -> None:
 
 
 def test_planner_manifest_validates() -> None:
-    manifest = RoleManifest.model_validate_json(
-        (AGENTS / "implementation-planner.json").read_text()
-    )
+    manifest = load_role_manifest(AGENTS, "implementation-planner")
     assert manifest.role == "implementation-planner"
     assert manifest.allow_session_continuation is False
     assert not any(manifest.context_policy.model_dump().values())

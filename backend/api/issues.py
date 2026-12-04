@@ -5,9 +5,9 @@ from typing import Annotated
 from fastapi import APIRouter, Depends, Query, status
 from pydantic import BaseModel, ConfigDict, Field
 
-from backend.agent_runtime import FreshAgentLauncher
 from backend.api.common import Identity, MissionId, Session, require_role
 from backend.api.missions import get_fresh_launcher
+from backend.contracts.graph import guardian_issue_edge
 from backend.contracts.issues import (
     IssueCreate,
     IssueRecord,
@@ -24,10 +24,12 @@ from backend.issue_hub import (
     SpecialistIssueRouter,
     StageGateEvaluation,
 )
+from backend.monitoring.events import publish_session_event
+from backend.monitoring.run_recorder import RecordingLauncher
 
 router = APIRouter(prefix="/api/v1/issues", tags=["issues"])
 
-Launcher = Annotated[FreshAgentLauncher, Depends(get_fresh_launcher)]
+Launcher = Annotated[RecordingLauncher, Depends(get_fresh_launcher)]
 
 
 class TriageBody(BaseModel):
@@ -54,9 +56,17 @@ class TransitionBody(BaseModel):
 async def open_issue(
     mission_id: MissionId, body: IssueCreate, identity: Identity, session: Session
 ) -> IssueRecord:
-    return await IssueHubRepository(session).open_issue(
+    record = await IssueHubRepository(session).open_issue(
         mission_id, body, identity.agent_id, identity.run_id, identity.role.value
     )
+    if identity.role is AgentRole.MISSION_GUARDIAN:
+        await publish_session_event(
+            session,
+            mission_id,
+            "graph.edge_added",
+            guardian_issue_edge(record).model_dump(mode="json"),
+        )
+    return record
 
 
 @router.get("/{mission_id}")

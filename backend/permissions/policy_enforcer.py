@@ -1,7 +1,6 @@
 """Deterministic policy ceiling applied to every Permission Agent proposal."""
 
 import json
-import re
 from datetime import datetime
 from uuid import uuid4
 
@@ -18,6 +17,7 @@ from backend.contracts.permissions import (
     PermissionRequest,
     normalize_branch_path,
     path_within,
+    protected_path_reason,
 )
 from backend.db.models import Base, UTCDateTime, utcnow
 from backend.knowledge_hub import (
@@ -28,11 +28,7 @@ from backend.knowledge_hub import (
 )
 from backend.knowledge_hub.access_control import BRANCH_ZONES
 
-_SECRET_SEGMENT = re.compile(
-    r"(^\.env|secret|credential|passw(or)?d|private[_-]?key|id_rsa|\.pem$|\.key$)", re.IGNORECASE
-)
 _FORBIDDEN_WRITE_ZONES = frozenset({HubZone.MISSION_CHARTER, HubZone.ACCESS_CONTROL_DECISIONS})
-_FORBIDDEN_ROOTS = (("tests", "baseline"),)
 _ENFORCER_ID = "backend-policy-enforcer"
 
 
@@ -61,6 +57,24 @@ class PermissionDecisionRow(Base):
     created_at: Mapped[datetime] = mapped_column(UTCDateTime, default=utcnow)
 
 
+class PermissionRequestLogRow(Base):
+    """What was asked for, kept next to the decision so a human can review or override it."""
+
+    __tablename__ = "hub_permission_requests"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    mission_id: Mapped[str] = mapped_column(String(64), index=True)
+    request_id: Mapped[str] = mapped_column(String(128), index=True)
+    requesting_agent_id: Mapped[str] = mapped_column(String(128))
+    requesting_run_id: Mapped[str] = mapped_column(String(128))
+    requesting_role: Mapped[str] = mapped_column(String(48))
+    task_id: Mapped[str] = mapped_column(String(128))
+    zone: Mapped[str] = mapped_column(String(48))
+    requested_path: Mapped[str] = mapped_column(String(512))
+    action: Mapped[str] = mapped_column(String(8))
+    created_at: Mapped[datetime] = mapped_column(UTCDateTime, default=utcnow)
+
+
 def record_from_row(row: PermissionDecisionRow) -> PermissionDecisionRecord:
     outcome = PermissionOutcome(row.outcome).value
     return PermissionDecisionRecord(
@@ -86,17 +100,13 @@ def check_request_policy(mission_id: str, request: PermissionRequest) -> str:
         path = normalize_branch_path(request.requested_path)
     except ValueError as exc:
         raise SensitivePolicyViolationError(f"unusable requested path: {exc}") from exc
-    segments = path.split("/")
     if request.action is AccessAction.WRITE and request.zone in _FORBIDDEN_WRITE_ZONES:
         raise SensitivePolicyViolationError(
             f"autonomous WRITE to {request.zone.value} is forbidden"
         )
-    lowered = [s.lower() for s in segments]
-    for root in _FORBIDDEN_ROOTS:
-        if any(lowered[i : i + len(root)] == list(root) for i in range(len(lowered))):
-            raise SensitivePolicyViolationError("protected baseline paths cannot be granted")
-    if any(_SECRET_SEGMENT.search(s) for s in segments):
-        raise SensitivePolicyViolationError("secrets and credentials cannot be granted")
+    protected = protected_path_reason(path)
+    if protected is not None:
+        raise SensitivePolicyViolationError(protected)
     if request.zone not in BRANCH_ZONES:
         raise SensitivePolicyViolationError(
             f"grants only cover branch zones, not {request.zone.value}"
@@ -252,6 +262,19 @@ class BackendPolicyEnforcer:
             approved_write_prefixes_json=json.dumps(write_prefixes),
         )
         self._session.add(row)
+        self._session.add(
+            PermissionRequestLogRow(
+                mission_id=mission_id,
+                request_id=request.request_id,
+                requesting_agent_id=request.requesting_agent_id,
+                requesting_run_id=request.requesting_run_id,
+                requesting_role=request.requesting_role.value,
+                task_id=request.task_id,
+                zone=request.zone.value,
+                requested_path=request.requested_path[:512],
+                action=request.action.value,
+            )
+        )
         await self._session.flush()
         await self._session.refresh(row)
         record = record_from_row(row)

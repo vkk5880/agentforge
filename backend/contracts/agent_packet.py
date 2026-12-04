@@ -1,10 +1,11 @@
 """Contracts for disposable, fresh-session Kiro Crew worker runs."""
 
+from decimal import Decimal
 from enum import StrEnum
 from pathlib import PurePosixPath
 from typing import Annotated, Any, Literal
 
-from pydantic import BaseModel, ConfigDict, StringConstraints, field_validator
+from pydantic import BaseModel, ConfigDict, Field, StringConstraints, field_validator
 
 from backend.contracts.mission import NonBlank
 
@@ -91,3 +92,4 @@ class AgentExecutionResult(BaseModel):
     outstanding_items: list[str]
     spawn_flags: SpawnRunFlags
     session_terminated: Literal[True]
+    credits: Decimal | None = Field(default=None, ge=0)

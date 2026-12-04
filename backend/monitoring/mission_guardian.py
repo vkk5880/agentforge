@@ -18,6 +18,7 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from backend.contracts import AgentTaskPacket, UntrustedContentItem
+from backend.contracts.graph import guardian_issue_edge
 from backend.contracts.issues import IssueCreate, IssueRecord, IssueSeverity, IssueType
 from backend.contracts.permissions import HubZone
 from backend.db.models import AgentRunAuditRow, MissionTaskRow
@@ -408,6 +409,9 @@ class MissionGuardianMonitor:
                     "issue_id": record.issue_id,
                     "summary": alert.summary,
                 },
+            )
+            await self._publish(
+                mission_id, "graph.edge_added", guardian_issue_edge(record).model_dump(mode="json")
             )
         return GuardianCheckResult(
             checked_at=datetime.now(UTC),

@@ -1,6 +1,6 @@
 # AgentForge Specs
 
-Eight specifications drive the build. Each folder holds `requirements.md` (EARS requirements and correctness properties), `design.md` and `tasks.md`.
+Nine specifications drive the build. Each folder holds `requirements.md` (EARS requirements and correctness properties), `design.md` and `tasks.md`.
 
 | Folder | Name | Milestone |
 | :--- | :--- | :---: |
@@ -12,6 +12,7 @@ Eight specifications drive the build. Each folder holds `requirements.md` (EARS 
 | `06-architecture-and-planning` | Architecture and Planning | M4 |
 | `07-execution-intelligence` | Execution Intelligence | M4 |
 | `08-integration-and-quality` | Integration, Guardian and Quality | M4/M5 |
+| `09-agent-network-and-settings` | Agent Network and Settings | Live Kiro Crew |
 
 ## Milestone gates
 

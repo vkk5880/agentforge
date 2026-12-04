@@ -8,6 +8,9 @@ export const EVENT_TYPES = [
   "permission_decided",
   "guardian_alert",
   "passport_recorded",
+  "graph.node_updated",
+  "graph.edge_added",
+  "graph.setting_changed",
   "heartbeat",
 ] as const;
 
@@ -314,6 +317,185 @@ export interface AgentLog {
   created_at: string | null;
 }
 
+export type GraphNodeKind = "mission" | "run" | "knowledge_hub" | "issue_hub";
+export type GraphNodeStatus = "running" | "done" | "blocked" | "failed";
+
+export interface GraphNode {
+  id: string;
+  kind: GraphNodeKind;
+  label: string;
+  role: string | null;
+  status: GraphNodeStatus | null;
+  cost_usd: string | null;
+  task_id: string | null;
+  summary: string | null;
+  updated_at: string | null;
+}
+
+export type PermissionOutcome = "APPROVE" | "DENY" | "ALTERNATIVE";
+
+interface GraphEdgeBase {
+  id: string;
+  source: string;
+  target: string;
+}
+
+export interface SpawnedByEdge extends GraphEdgeBase {
+  kind: "spawned_by";
+  /** True when no record names the parent; the link follows from run order and roles. */
+  inferred: boolean;
+}
+
+export interface HubAccessEdge extends GraphEdgeBase {
+  kind: "hub_read" | "hub_write";
+  zone: string;
+  path: string;
+  allowed: boolean;
+  count: number;
+  last_at: string | null;
+}
+
+export interface PermissionRequestEdge extends GraphEdgeBase {
+  kind: "permission_request";
+  request_id: string;
+  decision_id: string;
+  zone: string;
+  path: string;
+  action: string;
+  decision: PermissionOutcome;
+  rationale: string;
+  requires_human_approval: boolean;
+  pending_review: boolean;
+  resolved_decision: PermissionOutcome | null;
+  resolved_by: string | null;
+  created_at: string | null;
+}
+
+export interface GuardianIssueEdge extends GraphEdgeBase {
+  kind: "guardian_issue";
+  issue_id: string;
+  severity: string;
+  issue_status: string;
+  title: string;
+  created_at: string | null;
+}
+
+export type GraphEdge = SpawnedByEdge | HubAccessEdge | PermissionRequestEdge | GuardianIssueEdge;
+
+export interface MissionGraph {
+  mission_id: string;
+  version: number;
+  generated_at: string;
+  nodes: GraphNode[];
+  edges: GraphEdge[];
+}
+
+export interface TaskGraphNode {
+  task_id: string;
+  title: string;
+  group_id: string;
+  module: string;
+  status: string;
+  wave: number;
+}
+
+export interface TaskGraph {
+  mission_id: string;
+  arch_version: number;
+  nodes: TaskGraphNode[];
+  edges: { source: string; target: string }[];
+  waves: string[][];
+}
+
+export interface RoleSettings {
+  role: string;
+  budget_ceiling_usd: string;
+  timeout_seconds: number;
+  max_retries: number;
+  max_challenge_rounds: number;
+  /** False when no loop reads the limit for this role, so it is shown read-only. */
+  max_retries_editable: boolean;
+  max_challenge_rounds_editable: boolean;
+  model: string | null;
+  version: number;
+  source: "default" | "override";
+  updated_by: string | null;
+  updated_at: string | null;
+  reason: string | null;
+}
+
+export interface RoleSettingsVersion {
+  role: string;
+  version: number;
+  budget_ceiling_usd: string;
+  timeout_seconds: number;
+  max_retries: number;
+  max_challenge_rounds: number;
+  model: string | null;
+  author: string;
+  reason: string;
+  created_at: string;
+}
+
+export interface RoleSettingsUpdate {
+  expected_version: number;
+  budget_ceiling_usd: string;
+  timeout_seconds: number;
+  max_retries: number;
+  max_challenge_rounds: number;
+  model: string | null;
+  reason: string;
+}
+
+export interface ModelOption {
+  name: string;
+  description: string;
+}
+
+export interface AclGrant {
+  id: string;
+  role: string;
+  zone: string;
+  path: string;
+  mode: "read" | "write";
+  reason: string;
+  granted_by: string;
+  created_at: string;
+  revoked: boolean;
+  revoked_by: string | null;
+  revoked_at: string | null;
+}
+
+export interface AclGrantCreate {
+  role: string;
+  zone: string;
+  path: string;
+  mode: "read" | "write";
+  reason: string;
+}
+
+export interface PermissionResolution {
+  decision_id: string;
+  request_id: string;
+  outcome: PermissionOutcome;
+  rationale: string;
+  alternative_summary_path: string | null;
+  issued_grant_id: string | null;
+  resolved_by: string;
+  resolved_kind: string;
+  created_at: string;
+}
+
+export interface StageGateResult {
+  [key: string]: unknown;
+}
+
+/** The single place that names the human principal sent with every state change. */
+export const HUMAN_PRINCIPAL_HEADERS: Readonly<Record<string, string>> = {
+  "X-Principal": "human-owner",
+  "X-Principal-Id": "mission-control-ui",
+};
+
 export class ApiError extends Error {
   readonly status: number;
   readonly code: string | null;
@@ -444,7 +626,13 @@ export class AgentForgeApiClient {
 
   private async request<T>(
     path: string,
-    options: { method?: string; body?: unknown; identity?: boolean; signal?: AbortSignal } = {},
+    options: {
+      method?: string;
+      body?: unknown;
+      identity?: boolean;
+      principal?: boolean;
+      signal?: AbortSignal;
+    } = {},
   ): Promise<T> {
     const headers: Record<string, string> = { Accept: "application/json" };
     if (options.body !== undefined) {
@@ -454,6 +642,9 @@ export class AgentForgeApiClient {
       headers["X-Agent-Id"] = this.identity.agentId;
       headers["X-Agent-Run-Id"] = this.identity.runId;
       headers["X-Agent-Role"] = this.identity.role;
+    }
+    if (options.principal) {
+      Object.assign(headers, HUMAN_PRINCIPAL_HEADERS);
     }
     const timeout = AbortSignal.timeout(this.timeoutMs);
     const signal = options.signal ? AbortSignal.any([options.signal, timeout]) : timeout;
@@ -583,6 +774,71 @@ export class AgentForgeApiClient {
 
   listAgentLogs(id: string, signal?: AbortSignal): Promise<AgentLog[]> {
     return this.request(`/api/v1/hub/${encodeURIComponent(id)}/logs`, { identity: true, signal });
+  }
+  getMissionGraph(id: string, signal?: AbortSignal): Promise<MissionGraph> {
+    return this.request(`/api/v1/missions/${encodeURIComponent(id)}/graph`, { signal });
+  }
+
+  getTaskGraph(id: string, signal?: AbortSignal): Promise<TaskGraph> {
+    return this.request(`/api/v1/missions/${encodeURIComponent(id)}/tasks/graph`, { signal });
+  }
+
+  enforceStageGate(id: string, stage: string): Promise<StageGateResult> {
+    return this.request(
+      `/api/v1/missions/${encodeURIComponent(id)}/graph/gates/${encodeURIComponent(stage)}/enforce`,
+      { method: "POST", principal: true },
+    );
+  }
+
+  resolvePermission(
+    missionId: string,
+    decisionId: string,
+    body: { outcome: PermissionOutcome; rationale: string; alternative_summary_path?: string },
+  ): Promise<PermissionResolution> {
+    return this.request(
+      `/api/v1/permissions/${encodeURIComponent(missionId)}/decisions/${encodeURIComponent(decisionId)}/resolve`,
+      { method: "POST", body, principal: true },
+    );
+  }
+
+  listRoleSettings(signal?: AbortSignal): Promise<RoleSettings[]> {
+    return this.request("/api/v1/settings/roles", { signal });
+  }
+
+  getRoleSettings(role: string, signal?: AbortSignal): Promise<RoleSettings> {
+    return this.request(`/api/v1/settings/roles/${encodeURIComponent(role)}`, { signal });
+  }
+
+  getRoleHistory(role: string, signal?: AbortSignal): Promise<RoleSettingsVersion[]> {
+    return this.request(`/api/v1/settings/roles/${encodeURIComponent(role)}/history`, { signal });
+  }
+
+  updateRoleSettings(role: string, body: RoleSettingsUpdate): Promise<RoleSettings> {
+    return this.request(`/api/v1/settings/roles/${encodeURIComponent(role)}`, {
+      method: "PUT",
+      body,
+      principal: true,
+    });
+  }
+
+  async listModels(signal?: AbortSignal): Promise<ModelOption[]> {
+    const body = await this.request<{ models: ModelOption[] }>("/api/v1/settings/models", { signal });
+    return body.models;
+  }
+
+  listAclGrants(signal?: AbortSignal): Promise<AclGrant[]> {
+    return this.request("/api/v1/settings/acl/grants", { signal });
+  }
+
+  createAclGrant(body: AclGrantCreate): Promise<AclGrant> {
+    return this.request("/api/v1/settings/acl/grants", { method: "POST", body, principal: true });
+  }
+
+  revokeAclGrant(grantId: string): Promise<AclGrant> {
+    return this.request(`/api/v1/settings/acl/grants/${encodeURIComponent(grantId)}`, {
+      method: "DELETE",
+      principal: true,
+    });
   }
 }
 

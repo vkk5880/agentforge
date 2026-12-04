@@ -207,20 +207,11 @@ class MissionController:
 
     async def _launch(self, packet: AgentTaskPacket) -> AgentExecutionResult:
         result = await self._launcher.launch_fresh_agent(packet)
-        self._session.add(
-            AgentRunAuditRow(
-                run_id=result.run_id,
-                packet_id=result.packet_id,
-                mission_id=result.mission_id,
-                task_id=result.task_id,
-                agent_role=result.agent_role,
-                session_id=result.run_id,
-                status=result.status.value,
-                summary=result.summary,
-                spawn_flags_json=result.spawn_flags.model_dump(),
-                session_terminated=result.session_terminated,
-            )
-        )
+        if await self._session.get(AgentRunAuditRow, result.run_id) is None:
+            # imported here because the monitoring package imports this module at load time
+            from backend.monitoring.run_recorder import record_audit_row
+
+            await record_audit_row(self._session, result)
         return result
 
     # ----- persistence helpers -----

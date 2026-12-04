@@ -19,6 +19,7 @@ from backend.research_engine.split_quality_loop import (
     SplitFixScopeError,
     VerifiedResearchTree,
 )
+from tests.fixtures.manifest_view import manifest_view
 from tests.fixtures.research_seed import seed_charter
 from tests.fixtures.scripted_launcher import ScriptedLauncher, mode_of
 
@@ -77,7 +78,7 @@ def make_loop(
 
 
 def test_split_verifier_manifest_is_read_only() -> None:
-    data = json.loads((AGENTS / "split-verifier.json").read_text())
+    data = manifest_view(AGENTS, "split-verifier")
     assert data["role"] == "split-verifier" and data["executionMode"] == "one_shot_fresh"
     assert data["contextPolicy"] == dict.fromkeys(FLAGS, False)
     assert data["allowSessionContinuation"] is False

@@ -236,9 +236,7 @@ async def _serve() -> None:
     await init_db(engine)
     factory = create_session_factory(engine)
     configure_session_factory(factory)
-    gateway = HttpKiroGatewayClient(
-        settings.kiro_gateway_url, settings.kiro_gateway_timeout_seconds
-    )
+    gateway = HttpKiroGatewayClient.from_settings(settings)
     try:
         launcher = FreshAgentLauncher(gateway, settings.agents_dir)
         await create_mcp_server(AgentForgeMCPTools(factory, launcher, settings)).run_stdio_async()

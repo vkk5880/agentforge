@@ -8,16 +8,19 @@ from fastapi.middleware.cors import CORSMiddleware
 
 from backend.agent_runtime import HttpKiroGatewayClient
 from backend.api import (
+    graph_router,
     hub_router,
     issues_router,
     missions_router,
     monitoring_router,
     permissions_router,
+    settings_router,
     stream_router,
     tasks_router,
 )
 from backend.api.common import register_governance_error_handlers
 from backend.api.missions import register_error_handlers
+from backend.api.settings import register_settings_error_handlers
 from backend.api.stream import MissionEventBroadcaster
 from backend.api.tasks import register_task_error_handlers
 from backend.config import Settings, get_settings
@@ -39,9 +42,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         engine = create_db_engine(resolved.database_url)
         await init_db(engine)
         configure_session_factory(create_session_factory(engine))
-        gateway = HttpKiroGatewayClient(
-            resolved.kiro_gateway_url, resolved.kiro_gateway_timeout_seconds
-        )
+        gateway = HttpKiroGatewayClient.from_settings(resolved)
         app.state.gateway_client = gateway
         try:
             yield
@@ -57,7 +58,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.add_middleware(
         CORSMiddleware,
         allow_origins=UI_ORIGINS,
-        allow_methods=["GET", "POST"],
+        allow_methods=["GET", "POST", "PUT", "DELETE"],
         allow_headers=[
             "Content-Type",
             "X-Agent-Id",
@@ -65,11 +66,15 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             "X-Agent-Role",
             "X-Assigned-Branch",
             "X-Task-Id",
+            "X-Principal",
+            "X-Principal-Id",
+            "X-Owner-Token",
         ],
     )
     register_error_handlers(app)
     register_governance_error_handlers(app)
     register_task_error_handlers(app)
+    register_settings_error_handlers(app)
     app.include_router(missions_router)
     app.include_router(hub_router)
     app.include_router(issues_router)
@@ -77,6 +82,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.include_router(tasks_router)
     app.include_router(stream_router)
     app.include_router(monitoring_router)
+    app.include_router(graph_router)
+    app.include_router(settings_router)
 
     @app.get("/api/v1/health")
     async def health() -> dict[str, str]:

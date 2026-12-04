@@ -15,15 +15,20 @@ from backend.agent_runtime import (
     OutputValidationError,
     SessionIsolationViolationError,
 )
+from backend.api.common import get_event_session
 from backend.config import Settings
 from backend.contracts import ClarificationAnswer, MissionCreateRequest, MissionRecordResponse
 from backend.contracts.mission import NonBlank
-from backend.db import get_db_session
+from backend.db import get_session_factory
 from backend.mission_engine import (
     InvalidStageTransitionError,
     MissionController,
     MissionNotFoundError,
 )
+from backend.monitoring.cost_tracker import ModelRateCard
+from backend.monitoring.run_recorder import RecordingLauncher, RunRecorder
+from backend.settings_engine.provider import RoleDefaults
+from backend.settings_engine.reader import DbRoleSettingsReader
 
 router = APIRouter(prefix="/api/v1/missions", tags=["missions"])
 
@@ -55,18 +60,36 @@ def get_fresh_launcher(
     request: Request,
     gateway: Annotated[HttpKiroGatewayClient, Depends(get_gateway_client)],
     settings: Annotated[Settings, Depends(get_settings_dep)],
-) -> FreshAgentLauncher:
-    """One launcher per gateway so retired-session tracking survives across requests."""
+    session: Annotated[AsyncSession, Depends(get_event_session)],
+) -> RecordingLauncher:
+    """The shared launcher, wrapped so every real run is recorded in this request's session.
+
+    One FreshAgentLauncher per gateway keeps retired-session tracking across requests.
+    """
     launcher: FreshAgentLauncher | None = getattr(request.app.state, "launcher", None)
     if launcher is None or launcher.gateway is not gateway:
-        launcher = FreshAgentLauncher(gateway, settings.agents_dir)
+        launcher = FreshAgentLauncher(
+            gateway,
+            settings.agents_dir,
+            settings_reader=DbRoleSettingsReader(
+                get_session_factory, RoleDefaults.from_settings(settings)
+            ),
+        )
         request.app.state.launcher = launcher
-    return launcher
+    recorder = RunRecorder(
+        session,
+        ModelRateCard(
+            prompt_usd_per_1k=settings.prompt_usd_per_1k,
+            completion_usd_per_1k=settings.completion_usd_per_1k,
+        ),
+        settings.usd_per_credit,
+    )
+    return RecordingLauncher(launcher, recorder)
 
 
 def get_mission_controller(
-    session: Annotated[AsyncSession, Depends(get_db_session)],
-    launcher: Annotated[FreshAgentLauncher, Depends(get_fresh_launcher)],
+    session: Annotated[AsyncSession, Depends(get_event_session)],
+    launcher: Annotated[RecordingLauncher, Depends(get_fresh_launcher)],
     settings: Annotated[Settings, Depends(get_settings_dep)],
 ) -> MissionController:
     return MissionController(session, launcher, settings.max_clarification_rounds)

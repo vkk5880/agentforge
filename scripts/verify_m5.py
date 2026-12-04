@@ -8,7 +8,9 @@ import ast
 import asyncio
 import importlib
 import json
+import os
 import re
+import secrets
 import shutil
 import subprocess
 import sys
@@ -68,6 +70,7 @@ SPECS = (
     "06-architecture-and-planning",
     "07-execution-intelligence",
     "08-integration-and-quality",
+    "09-agent-network-and-settings",
 )
 STEERING = ("product.md", "architecture.md", "security-rules.md")
 DEV_AGENTS = ("architect.md", "backend-engineer.md", "qa-security.md")
@@ -110,6 +113,26 @@ INFRA_FAILURE = re.compile(r"conmon|podman|Cannot connect|daemon|docker.sock|not
 
 class GateError(Exception):
     pass
+
+
+def _policy_problems(role: str, label: str) -> list[str]:
+    """Check the agent file and the backend-owned role policy through the real loader."""
+    if str(ROOT) not in sys.path:
+        sys.path.insert(0, str(ROOT))
+    from backend.agent_runtime import load_role_manifest
+
+    try:
+        manifest = load_role_manifest(AGENTS, role)
+    except Exception as exc:  # noqa: BLE001 - any load failure is a gate failure
+        return [f"{label} is not a valid one-shot fresh role manifest: {exc}"]
+    problems: list[str] = []
+    if manifest.execution_mode != "one_shot_fresh":
+        problems.append(f"{label} is not a one-shot fresh role manifest")
+    if manifest.context_policy.model_dump() != dict.fromkeys(FLAGS, False):
+        problems.append(f"{label} context policy must set all flags to false")
+    if manifest.allow_session_continuation is not False:
+        problems.append(f"{label} must forbid session continuation")
+    return problems
 
 
 def _rel(path: Path) -> str:
@@ -253,17 +276,12 @@ def stage_boundaries() -> None:
     present = {m.stem for m in manifests}
     errors += [f"agents/{r}.json missing" for r in ROLES if r not in present]
     for path in manifests:
-        data = _json(path)
-        if data.get("role") != path.stem or data.get("executionMode") != "one_shot_fresh":
-            errors.append(f"{_rel(path)}: not a one-shot fresh role manifest")
-        if data.get("contextPolicy") != dict.fromkeys(FLAGS, False):
-            errors.append(f"{_rel(path)}: contextPolicy must set all four flags to false")
-        if data.get("allowSessionContinuation") is not False:
-            errors.append(f"{_rel(path)}: session continuation must be forbidden")
+        _json(path)
+        errors += _policy_problems(path.stem, _rel(path))
         if FORBIDDEN_TEXT.search(_read(path)):
             errors.append(f"{_rel(path)}: fixture reference in manifest")
     guardian = _json(AGENTS / "mission-guardian.json")
-    if "read and report" not in str(guardian.get("systemInstructions", "")).lower():
+    if "read and report" not in str(guardian.get("prompt", "")).lower():
         errors.append("agents/mission-guardian.json must state the read-and-report-only rule")
     if errors:
         raise GateError("\n".join(errors))
@@ -366,6 +384,18 @@ COMPOSE_VARIABLE = re.compile(r"\$\{(AGENTFORGE_[A-Z0-9_]+)(?::-[^}]*)?\}")
 ENV_KEY = re.compile(r"^#?\s*(AGENTFORGE_[A-Z0-9_]+)=", re.M)
 
 
+def _compose_validation_env() -> dict[str, str]:
+    """Environment for `docker compose config`, with a throwaway owner token if unset.
+
+    Compose fails closed when AGENTFORGE_OWNER_TOKEN is empty. Validation only checks
+    structure, so a random value is supplied to the subprocess alone and never printed.
+    """
+    env = dict(os.environ)
+    if not env.get("AGENTFORGE_OWNER_TOKEN"):
+        env["AGENTFORGE_OWNER_TOKEN"] = secrets.token_hex(32)
+    return env
+
+
 def _check_compose(skip_cli: bool) -> list[str]:
     errors: list[str] = []
     path = ROOT / "docker-compose.yml"
@@ -401,6 +431,7 @@ def _check_compose(skip_cli: bool) -> list[str]:
     proc = subprocess.run(
         [docker, "compose", "-f", str(path), "config", "-q"],
         cwd=ROOT,
+        env=_compose_validation_env(),
         capture_output=True,
         text=True,
         check=False,
@@ -438,13 +469,17 @@ Check = Callable[[bool], str | None]
 
 def _c01(_: bool) -> str | None:
     app = _json(ROOT / "app.json")
-    needed = ("name", "slug", "version", "license", "agentsDir", "backend", "ui")
+    needed = ("name", "version", "displayName", "description", "license", "agents", "backend", "ui")
     absent = [k for k in needed if k not in app]
-    if absent or app.get("slug") != "agentforge":
-        return f"app.json lacks {absent or 'slug agentforge'}"
-    if not (ROOT / app["ui"].get("directory", "ui") / "package.json").is_file():
-        return "app.json ui directory has no package.json"
-    return None if app["backend"].get("entrypoint") == "backend.main:app" else "bad entrypoint"
+    if absent or app.get("name") != "agentforge":
+        return f"app.json lacks {absent or 'name agentforge'}"
+    if not (ROOT / "ui" / "package.json").is_file():
+        return "the ui directory has no package.json"
+    if app["backend"].get("entryPoint") != "backend.serve":
+        return "bad backend entryPoint"
+    if app["backend"].get("healthCheck") != "/api/v1/health":
+        return "bad backend healthCheck"
+    return None
 
 
 # Built from fragments so this source never spells out the local-only names it audits.

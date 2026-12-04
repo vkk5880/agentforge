@@ -1,6 +1,7 @@
 """Schema and write-scope validation of worker output before anything is persisted."""
 
 from collections.abc import Callable
+from decimal import Decimal
 from pathlib import PurePosixPath
 from typing import Any
 
@@ -51,6 +52,7 @@ class OutputValidator:
         spawn_flags: SpawnRunFlags,
         session_terminated: bool,
         output_model: type[BaseModel] | None = None,
+        credits: Decimal | None = None,
     ) -> AgentExecutionResult:
         if session_terminated is not True:
             raise OutputValidationError("worker session was not terminated")
@@ -96,6 +98,7 @@ class OutputValidator:
                 outstanding_items=raw_output.get("outstanding_items", []),
                 spawn_flags=spawn_flags,
                 session_terminated=True,
+                credits=credits,
             )
         except (ValidationError, ValueError) as exc:
             raise OutputValidationError(f"result rejected: {exc}") from exc

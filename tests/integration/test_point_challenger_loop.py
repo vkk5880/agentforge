@@ -28,6 +28,7 @@ from backend.research_engine.point_challenger_loop import (
     PointChallengerLoop,
 )
 from backend.research_engine.research_splitter import ResearchPointSpec
+from tests.fixtures.manifest_view import manifest_view
 from tests.fixtures.research_seed import seed_charter
 from tests.fixtures.scripted_launcher import ScriptedLauncher, mode_of
 
@@ -87,13 +88,13 @@ async def setup(
 
 def test_manifests_separate_read_and_write_roles() -> None:
     for role in ("challenger", "research-fixer"):
-        data = json.loads((AGENTS / f"{role}.json").read_text())
+        data = manifest_view(AGENTS, role)
         assert data["role"] == role and data["executionMode"] == "one_shot_fresh"
         assert data["contextPolicy"] == dict.fromkeys(FLAGS, False)
         assert data["allowSessionContinuation"] is False
-    challenger = json.loads((AGENTS / "challenger.json").read_text())["systemInstructions"]
+    challenger = manifest_view(AGENTS, "challenger")["systemInstructions"]
     assert "NO_MATERIAL_IMPROVEMENT" in challenger and "read-only" in challenger
-    fixer = json.loads((AGENTS / "research-fixer.json").read_text())["systemInstructions"]
+    fixer = manifest_view(AGENTS, "research-fixer")["systemInstructions"]
     assert "never review your own repair" in fixer
 
 

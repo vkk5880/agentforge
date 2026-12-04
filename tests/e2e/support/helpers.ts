@@ -7,7 +7,7 @@ import {
   type Page,
 } from "@playwright/test";
 
-import { API_URL } from "./env";
+import { API_URL, OWNER_TOKEN } from "./env";
 
 export const VIEWS = [
   "Mission Control",
@@ -17,6 +17,7 @@ export const VIEWS = [
   "Issues & Permissions",
   "Verification & Replay",
   "Guardian & Logs",
+  "Agent Network",
 ] as const;
 export type View = (typeof VIEWS)[number];
 
@@ -109,4 +110,48 @@ export async function listIssues(
 ): Promise<IssueRow[]> {
   const response = await request.get(`${API_URL}/api/v1/issues/${missionId}`, { headers: MASTER });
   return (await expectOk(response)) as IssueRow[];
+}
+
+/** The backend credential. The browser never holds it; the UI dev proxy adds it. */
+export const OWNER_TOKEN_HEADER = { "X-Owner-Token": OWNER_TOKEN };
+
+/** A human owner, the only principal besides Master that may change graph settings. */
+export const HUMAN_OWNER = {
+  ...OWNER_TOKEN_HEADER,
+  "X-Principal": "human-owner",
+  "X-Principal-Id": "e2e-owner",
+};
+
+export interface GraphNode {
+  id: string;
+  kind: string;
+  role: string | null;
+  status: string | null;
+  cost_usd: string | null;
+}
+
+export interface GraphEdge {
+  id: string;
+  kind: string;
+  request_id?: string;
+  decision_id?: string;
+  decision?: string;
+  pending_review?: boolean;
+  resolved_decision?: string | null;
+}
+
+export interface MissionGraphBody {
+  version: number;
+  nodes: GraphNode[];
+  edges: GraphEdge[];
+}
+
+export async function fetchGraph(
+  request: APIRequestContext,
+  missionId: string,
+): Promise<MissionGraphBody> {
+  const response = await request.get(`${API_URL}/api/v1/missions/${missionId}/graph`, {
+    headers: OWNER_TOKEN_HEADER,
+  });
+  return (await expectOk(response)) as MissionGraphBody;
 }

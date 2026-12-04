@@ -19,6 +19,7 @@ from backend.contracts.permissions import (
     HubZone,
     normalize_branch_path,
     path_within,
+    protected_path_reason,
 )
 from backend.db.models import Base, UTCDateTime, utcnow
 
@@ -118,6 +119,24 @@ class CapabilityGrantRow(Base):
     created_at: Mapped[datetime] = mapped_column(UTCDateTime, default=utcnow)
 
 
+class RoleZoneGrantRow(Base):
+    """A durable, human-or-Master-issued extension of one role's access to a branch zone path."""
+
+    __tablename__ = "hub_role_zone_grants"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    role: Mapped[str] = mapped_column(String(32), index=True)
+    zone: Mapped[str] = mapped_column(String(48))
+    path: Mapped[str] = mapped_column(String(512))
+    mode: Mapped[str] = mapped_column(String(8))
+    reason: Mapped[str] = mapped_column(String(512))
+    granted_by: Mapped[str] = mapped_column(String(128))
+    created_at: Mapped[datetime] = mapped_column(UTCDateTime, default=utcnow)
+    revoked: Mapped[bool] = mapped_column(Boolean, default=False)
+    revoked_by: Mapped[str | None] = mapped_column(String(128), nullable=True)
+    revoked_at: Mapped[datetime | None] = mapped_column(UTCDateTime, nullable=True)
+
+
 def _grant(row: CapabilityGrantRow) -> CapabilityGrant:
     return CapabilityGrant(
         grant_id=row.grant_id,
@@ -168,6 +187,9 @@ class CapabilityACLEngine:
         rule = _role_allows(req, path, assigned)
         if rule is not None:
             return AccessCheckDecision(allowed=True, matched_rule=rule)
+        role_grant = await self._role_grant_match(req, path)
+        if role_grant is not None:
+            return AccessCheckDecision(allowed=True, matched_rule=f"role_grant:{role_grant}")
         grant_id = await self._grant_match(req, path)
         if grant_id is not None:
             return AccessCheckDecision(allowed=True, matched_rule="grant", grant_id=grant_id)
@@ -220,6 +242,24 @@ class CapabilityACLEngine:
             stmt = stmt.where(CapabilityGrantRow.agent_run_id == agent_run_id)
         result = await self._session.execute(stmt)
         return int(result.rowcount)  # type: ignore[attr-defined]
+
+    async def _role_grant_match(self, req: AccessCheckRequest, path: str) -> int | None:
+        if req.zone not in BRANCH_ZONES or protected_path_reason(path) is not None:
+            return None
+        if req.role is AgentRole.MISSION_GUARDIAN and req.action is AccessAction.WRITE:
+            return None
+        rows = await self._session.scalars(
+            select(RoleZoneGrantRow).where(
+                RoleZoneGrantRow.role == req.role.value,
+                RoleZoneGrantRow.zone == req.zone.value,
+                RoleZoneGrantRow.mode == req.action.value.lower(),
+                RoleZoneGrantRow.revoked.is_(False),
+            )
+        )
+        for row in rows:
+            if path_within(path, row.path):
+                return row.id
+        return None
 
     async def _grant_match(self, req: AccessCheckRequest, path: str) -> str | None:
         if req.zone not in BRANCH_ZONES or req.task_id is None:

@@ -137,6 +137,26 @@ class GateError(Exception):
     pass
 
 
+def _policy_problems(role: str, label: str) -> list[str]:
+    """Check the agent file and the backend-owned role policy through the real loader."""
+    if str(ROOT) not in sys.path:
+        sys.path.insert(0, str(ROOT))
+    from backend.agent_runtime import load_role_manifest
+
+    try:
+        manifest = load_role_manifest(AGENTS, role)
+    except Exception as exc:  # noqa: BLE001 - any load failure is a gate failure
+        return [f"{label} is not a valid one-shot fresh role manifest: {exc}"]
+    problems: list[str] = []
+    if manifest.execution_mode != "one_shot_fresh":
+        problems.append(f"{label} is not a one-shot fresh role manifest")
+    if manifest.context_policy.model_dump() != dict.fromkeys(FLAGS, False):
+        problems.append(f"{label} context policy must set all flags to false")
+    if manifest.allow_session_continuation is not False:
+        problems.append(f"{label} must forbid session continuation")
+    return problems
+
+
 def _rel(path: Path) -> str:
     return str(path.relative_to(ROOT))
 
@@ -156,14 +176,9 @@ def gate_files_and_manifest() -> None:
     if errors:
         raise GateError("\n".join(errors))
     for role in ("permission-agent", "verifier"):
-        data = _load_manifest(AGENTS / f"{role}.json")
-        if data.get("role") != role or data.get("executionMode") != "one_shot_fresh":
-            errors.append(f"agents/{role}.json is not a one-shot fresh role manifest")
-        if data.get("contextPolicy") != dict.fromkeys(FLAGS, False):
-            errors.append(f"agents/{role}.json contextPolicy must set all flags to false")
-        if data.get("allowSessionContinuation") is not False:
-            errors.append(f"agents/{role}.json must forbid session continuation")
-    text = str(_load_manifest(AGENTS / "permission-agent.json").get("systemInstructions", ""))
+        _load_manifest(AGENTS / f"{role}.json")
+        errors += _policy_problems(role, f"agents/{role}.json")
+    text = str(_load_manifest(AGENTS / "permission-agent.json").get("prompt", ""))
     errors += [
         f"permission-agent.json does not describe {f!r}" for f in SCHEMA_FIELDS if f not in text
     ]

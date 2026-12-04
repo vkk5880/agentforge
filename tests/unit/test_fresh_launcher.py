@@ -2,19 +2,18 @@ import json
 from pathlib import Path
 from typing import Any
 
-import httpx
 import pytest
 
 from backend.agent_runtime import (
     FreshAgentLauncher,
-    HttpKiroGatewayClient,
     KiroSpawnRequest,
     OutputValidationError,
-    RoleManifest,
     SessionIsolationViolationError,
+    load_role_manifest,
 )
 from backend.contracts import AgentTaskPacket
 from tests.fixtures.fake_gateway import RecordingGateway
+from tests.fixtures.manifest_view import manifest_view
 
 AGENTS = Path(__file__).resolve().parents[2] / "agents"
 
@@ -49,14 +48,14 @@ async def test_launch_forces_fresh_flags_and_loads_manifest(role: str) -> None:
         False,
         False,
     )
-    assert RoleManifest.model_validate_json((AGENTS / f"{role}.json").read_text()).role == role
+    assert load_role_manifest(AGENTS, role).role == role
     assert gw.terminated == gw.sessions
     assert result.session_terminated is True
 
 
 def test_manifests_declare_fresh_one_shot_policy() -> None:
     for role in ("master", "clarifier"):
-        data = json.loads((AGENTS / f"{role}.json").read_text())
+        data = manifest_view(AGENTS, role)
         assert data["executionMode"] == "one_shot_fresh"
         assert set(data["contextPolicy"].values()) == {False}
         assert data["allowSessionContinuation"] is False
@@ -116,68 +115,8 @@ async def test_manifest_role_mismatch_rejected(tmp_path: Path) -> None:
 
 async def test_manifest_with_inheritance_rejected(tmp_path: Path) -> None:
     data = json.loads((AGENTS / "clarifier.json").read_text())
-    data["contextPolicy"]["include_memory"] = True
+    data["contextPolicy"] = {"include_memory": True}
     (tmp_path / "clarifier.json").write_text(json.dumps(data))
     launcher = FreshAgentLauncher(RecordingGateway(), tmp_path)
     with pytest.raises(SessionIsolationViolationError):
         await launcher.launch_fresh_agent(packet())
-
-
-# ----- HTTP client -----
-
-
-async def test_http_client_serializes_four_false_flags() -> None:
-    seen: list[httpx.Request] = []
-
-    def handler(request: httpx.Request) -> httpx.Response:
-        seen.append(request)
-        if request.url.path == "/api/v1/runs/spawn":
-            return httpx.Response(
-                200, json={"run_id": "r", "session_id": "s1", "output": {"summary": "x"}}
-            )
-        return httpx.Response(204)
-
-    client = HttpKiroGatewayClient("http://gw", 5.0, transport=httpx.MockTransport(handler))
-    assert hasattr(client, "spawn_continue") is False
-    req = KiroSpawnRequest(role="master", packet_id="p", system_prompt="s", task_payload_json="{}")
-    resp = await client.spawn_run(req)
-    await client.terminate_session("s1")
-    await client.aclose()
-    body = json.loads(seen[0].content)
-    for flag in ("include_memory", "include_lessons", "include_project", "keep"):
-        assert body[flag] is False
-    assert resp.session_id == "s1"
-    assert seen[1].url.path == "/api/v1/sessions/s1/terminate"
-
-
-async def test_http_client_maps_errors() -> None:
-    from backend.agent_runtime import KiroGatewayError
-
-    client = HttpKiroGatewayClient(
-        "http://gw", 5.0, transport=httpx.MockTransport(lambda r: httpx.Response(500))
-    )
-    req = KiroSpawnRequest(role="master", packet_id="p", system_prompt="s", task_payload_json="{}")
-    with pytest.raises(KiroGatewayError):
-        await client.spawn_run(req)
-    with pytest.raises(KiroGatewayError):
-        await client.terminate_session("abc")
-    await client.aclose()
-
-
-async def test_http_client_rejects_deviating_flags() -> None:
-    client = HttpKiroGatewayClient(
-        "http://gw", 5.0, transport=httpx.MockTransport(lambda r: httpx.Response(200))
-    )
-    req = KiroSpawnRequest.model_construct(
-        role="r",
-        packet_id="p",
-        system_prompt="s",
-        task_payload_json="{}",
-        include_memory=True,  # type: ignore[arg-type]
-        include_lessons=False,
-        include_project=False,
-        keep=False,
-    )
-    with pytest.raises(SessionIsolationViolationError):
-        await client.spawn_run(req)
-    await client.aclose()

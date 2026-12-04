@@ -8,7 +8,7 @@ inclusion: always
 AgentForge turns a natural-language mission into a verified, auditable result by running a dynamic workforce of disposable, context-isolated AI agents. A deterministic backend owns state, permissions, scheduling and verification. Agents propose; the backend decides.
 
 ## Positioning
-- AgentForge is a native Kiro Crew App Kit app: `/app.json`, role templates in `/agents/*.json`, and a Mission Control UI in `/ui/`.
+- AgentForge is a native Kiro Crew App Kit app: `/app.json`, Kiro Crew agent files in `/agents/*.json` (role policy lives in `/backend/agent_runtime/role_policy.py`), and a Mission Control UI in `/ui/`.
 - It does not rebuild the Kiro Crew session host or tool primitives. It adds mission intelligence on top: charter, knowledge hub, issues, permissions, research, architecture lock, scheduling, QA and monitoring.
 - Backend: Python 3.11, FastAPI, Pydantic v2, async SQLAlchemy (SQLite for dev, PostgreSQL for prod). UI: React, TypeScript, Vite, Tailwind CSS. An MCP server in `/mcp_server/` exposes the same backend services.
 
