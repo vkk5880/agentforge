@@ -34,7 +34,7 @@ from backend.research_engine._common import (
 )
 from backend.research_engine.point_challenger_loop import FinalizedResearchPoint
 
-STAGE_GATE_TARGET = "RESEARCH_APPROVED"
+STAGE_GATE_TARGET = "RESEARCH_APPROVAL"
 LIBRARY_INDEX_PATH = "Research/Index/library_index.json"
 DECISIONS_PATH = "research/technical_decisions.json"
 PACKAGE_PATH = "research/approved_package.json"
