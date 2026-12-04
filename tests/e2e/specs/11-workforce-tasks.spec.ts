@@ -19,7 +19,7 @@ test.describe("agent workforce and task explorer", () => {
     await gotoView(page, "Agent Workforce");
     const sessions = page.locator('[data-testid^="session-"]');
     await expect(sessions.first()).toBeVisible();
-    expect(await sessions.count()).toBeGreaterThanOrEqual(17);
+    await expect.poll(() => sessions.count()).toBeGreaterThanOrEqual(17);
     await expect(sessions.first()).toContainText("FRESH SESSION (include_memory=false)");
     await expect(sessions.first()).toContainText("Context Isolated · keep=false");
     await expect(sessions.first()).toContainText(/TERMINATED at/);

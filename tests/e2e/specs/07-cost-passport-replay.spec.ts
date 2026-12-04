@@ -59,7 +59,7 @@ test.describe("verification, passports and time-machine replay", () => {
     const passports = page.getByRole("region", { name: "Agent Passports" });
     const buttons = passports.getByRole("button");
     await expect(buttons.first()).toBeVisible();
-    expect(await buttons.count()).toBeGreaterThanOrEqual(17);
+    await expect.poll(() => buttons.count()).toBeGreaterThanOrEqual(17);
     await buttons.first().click();
     const dialog = page.getByRole("dialog", { name: "Agent Passport details" });
     await expect(dialog).toBeVisible();
