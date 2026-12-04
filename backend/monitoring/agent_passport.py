@@ -12,6 +12,7 @@ from sqlalchemy import JSON, Integer, String, event, select
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import Mapped, Session, mapped_column
 
+from backend.contracts.graph import map_run_status, run_node_id
 from backend.db.models import Base, UTCDateTime, utcnow
 from backend.monitoring.cost_tracker import (
     BudgetExceededError,
@@ -224,6 +225,18 @@ class PassportService:
             mission_id,
             "passport_recorded",
             {"passport_id": passport_id, "agent_role": agent_role, "status": status},
+        )
+        await self._publish(
+            mission_id,
+            "graph.node_updated",
+            {
+                "id": run_node_id(session_id),
+                "kind": "run",
+                "role": agent_role,
+                "status": map_run_status(status),
+                "cost_usd": str(cost),
+                "task_id": task_id,
+            },
         )
         try:
             await self._costs.record_usage(

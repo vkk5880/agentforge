@@ -57,6 +57,24 @@ class PermissionDecisionRow(Base):
     created_at: Mapped[datetime] = mapped_column(UTCDateTime, default=utcnow)
 
 
+class PermissionRequestLogRow(Base):
+    """What was asked for, kept next to the decision so a human can review or override it."""
+
+    __tablename__ = "hub_permission_requests"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    mission_id: Mapped[str] = mapped_column(String(64), index=True)
+    request_id: Mapped[str] = mapped_column(String(128), index=True)
+    requesting_agent_id: Mapped[str] = mapped_column(String(128))
+    requesting_run_id: Mapped[str] = mapped_column(String(128))
+    requesting_role: Mapped[str] = mapped_column(String(48))
+    task_id: Mapped[str] = mapped_column(String(128))
+    zone: Mapped[str] = mapped_column(String(48))
+    requested_path: Mapped[str] = mapped_column(String(512))
+    action: Mapped[str] = mapped_column(String(8))
+    created_at: Mapped[datetime] = mapped_column(UTCDateTime, default=utcnow)
+
+
 def record_from_row(row: PermissionDecisionRow) -> PermissionDecisionRecord:
     outcome = PermissionOutcome(row.outcome).value
     return PermissionDecisionRecord(
@@ -244,6 +262,19 @@ class BackendPolicyEnforcer:
             approved_write_prefixes_json=json.dumps(write_prefixes),
         )
         self._session.add(row)
+        self._session.add(
+            PermissionRequestLogRow(
+                mission_id=mission_id,
+                request_id=request.request_id,
+                requesting_agent_id=request.requesting_agent_id,
+                requesting_run_id=request.requesting_run_id,
+                requesting_role=request.requesting_role.value,
+                task_id=request.task_id,
+                zone=request.zone.value,
+                requested_path=request.requested_path[:512],
+                action=request.action.value,
+            )
+        )
         await self._session.flush()
         await self._session.refresh(row)
         record = record_from_row(row)

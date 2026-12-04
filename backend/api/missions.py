@@ -15,10 +15,11 @@ from backend.agent_runtime import (
     OutputValidationError,
     SessionIsolationViolationError,
 )
+from backend.api.common import get_event_session
 from backend.config import Settings
 from backend.contracts import ClarificationAnswer, MissionCreateRequest, MissionRecordResponse
 from backend.contracts.mission import NonBlank
-from backend.db import get_db_session, get_session_factory
+from backend.db import get_session_factory
 from backend.mission_engine import (
     InvalidStageTransitionError,
     MissionController,
@@ -73,7 +74,7 @@ def get_fresh_launcher(
 
 
 def get_mission_controller(
-    session: Annotated[AsyncSession, Depends(get_db_session)],
+    session: Annotated[AsyncSession, Depends(get_event_session)],
     launcher: Annotated[FreshAgentLauncher, Depends(get_fresh_launcher)],
     settings: Annotated[Settings, Depends(get_settings_dep)],
 ) -> MissionController:

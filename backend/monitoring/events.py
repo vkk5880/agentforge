@@ -94,3 +94,14 @@ class MissionEventBroadcaster:
             if queue.full():
                 queue.get_nowait()  # a slow consumer loses its oldest frame, never blocks others
             queue.put_nowait(event)
+
+
+async def publish_session_event(
+    session: Any, mission_id: str, event_type: EventType, payload: dict[str, Any]
+) -> None:
+    """Publish through the broadcaster the API layer attached to the request session, if any."""
+    broadcaster = session.info.get("broadcaster")
+    if isinstance(broadcaster, MissionEventBroadcaster):
+        await broadcaster.publish(
+            SSEEventEnvelope(mission_id=mission_id, event_type=event_type, payload=payload)
+        )

@@ -165,3 +165,19 @@ class PermissionDecisionRecord(BaseModel):
     approved_read_prefixes: list[str] = Field(default_factory=list)
     approved_write_prefixes: list[str] = Field(default_factory=list)
     created_at: datetime | None = None
+
+
+class PermissionResolution(BaseModel):
+    """A human or Master settlement of a decision that did not approve access."""
+
+    model_config = _FROZEN
+
+    decision_id: str
+    request_id: str
+    outcome: Literal["APPROVE", "DENY", "ALTERNATIVE"]
+    rationale: str
+    alternative_summary_path: str | None = None
+    issued_grant_id: str | None = None
+    resolved_by: str
+    resolved_kind: str
+    created_at: datetime

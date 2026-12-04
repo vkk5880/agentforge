@@ -150,7 +150,7 @@ async def test_passports_are_ordered_hashed_and_scrubbed(session: AsyncSession) 
             )
         )
         events = [queue.get_nowait().event_type for _ in range(queue.qsize())]
-    assert events == ["passport_recorded", "passport_recorded"]
+    assert events == ["passport_recorded", "graph.node_updated"] * 2
     listed = await service.list_passports(MID)
     assert [p.session_id for p in listed] == ["s-1", "s-2"]
     assert first.packet_sha256 == "a" * 64

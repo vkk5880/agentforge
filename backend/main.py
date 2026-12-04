@@ -8,6 +8,7 @@ from fastapi.middleware.cors import CORSMiddleware
 
 from backend.agent_runtime import HttpKiroGatewayClient
 from backend.api import (
+    graph_router,
     hub_router,
     issues_router,
     missions_router,
@@ -80,6 +81,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.include_router(tasks_router)
     app.include_router(stream_router)
     app.include_router(monitoring_router)
+    app.include_router(graph_router)
     app.include_router(settings_router)
 
     @app.get("/api/v1/health")

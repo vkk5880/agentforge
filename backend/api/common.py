@@ -8,6 +8,7 @@ from pydantic import BaseModel, ConfigDict
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from backend.contracts.graph import hub_access_edge
 from backend.contracts.permissions import (
     AccessAction,
     AccessCheckDecision,
@@ -31,10 +32,26 @@ from backend.knowledge_hub import (
     RequestNotFoundError,
     RequestOwnershipError,
 )
+from backend.knowledge_hub.access_audit import record_access
 from backend.mission_engine import MissionNotFoundError
+from backend.monitoring.events import publish_session_event
 from backend.permissions import SensitivePolicyViolationError
+from backend.permissions.human_resolution import (
+    DecisionAlreadyResolvedError,
+    DecisionNotFoundError,
+    DecisionNotPendingError,
+)
 
-Session = Annotated[AsyncSession, Depends(get_db_session)]
+
+async def get_event_session(
+    request: Request, session: Annotated[AsyncSession, Depends(get_db_session)]
+) -> AsyncSession:
+    """The request session, tagged with the broadcaster so services can publish graph events."""
+    session.info["broadcaster"] = request.app.state.broadcaster
+    return session
+
+
+Session = Annotated[AsyncSession, Depends(get_event_session)]
 
 
 class AgentIdentity(BaseModel):
@@ -136,19 +153,29 @@ async def enforce_hub_access(
     zone: HubZone,
     branch_path: str,
 ) -> None:
-    await CapabilityACLEngine(session).enforce_access(
-        AccessCheckRequest(
-            mission_id=mission_id,
-            agent_id=identity.agent_id,
-            agent_run_id=identity.run_id,
-            role=identity.role,
-            action=action,
-            zone=zone,
-            branch_path=branch_path,
-            assigned_branch=identity.assigned_branch,
-            task_id=identity.task_id,
-        )
+    req = AccessCheckRequest(
+        mission_id=mission_id,
+        agent_id=identity.agent_id,
+        agent_run_id=identity.run_id,
+        role=identity.role,
+        action=action,
+        zone=zone,
+        branch_path=branch_path,
+        assigned_branch=identity.assigned_branch,
+        task_id=identity.task_id,
     )
+    decision = await CapabilityACLEngine(session).check_access(req)
+    row = await record_access(session, req, decision)
+    edge = hub_access_edge(
+        identity.run_id, action.value, zone.value, row.path, decision.allowed, 1, row.created_at
+    )
+    if not decision.allowed:
+        await session.commit()  # keep the audit row of the refused attempt
+    await publish_session_event(
+        session, mission_id, "graph.edge_added", edge.model_dump(mode="json")
+    )
+    if not decision.allowed:
+        raise PermissionDeniedError(decision)
 
 
 def register_governance_error_handlers(app: FastAPI) -> None:
@@ -177,6 +204,11 @@ def register_governance_error_handlers(app: FastAPI) -> None:
     conflict = status.HTTP_409_CONFLICT
     not_found = status.HTTP_404_NOT_FOUND
     app.add_exception_handler(PermissionDeniedError, _handler(forbidden, "PERMISSION_DENIED"))
+    app.add_exception_handler(DecisionNotFoundError, _handler(not_found, "DECISION_NOT_FOUND"))
+    app.add_exception_handler(
+        DecisionAlreadyResolvedError, _handler(conflict, "PERMISSION_ALREADY_RESOLVED")
+    )
+    app.add_exception_handler(DecisionNotPendingError, _handler(conflict, "PERMISSION_NOT_PENDING"))
     app.add_exception_handler(PrincipalForbiddenError, _handler(forbidden, "PRINCIPAL_FORBIDDEN"))
     app.add_exception_handler(
         SensitivePolicyViolationError, _handler(forbidden, "SENSITIVE_POLICY_VIOLATION")
