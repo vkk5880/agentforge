@@ -480,7 +480,7 @@ def _c03(_: bool) -> str | None:
     if not path.is_file() or not path.read_text(encoding="utf-8").strip():
         return "LICENSE is missing or empty"
     body = path.read_text(encoding="utf-8")
-    return None if "Apache License" in body and "Version 2.0" in body else "not Apache-2.0"
+    return None if "MIT License" in body and "Permission is hereby granted" in body else "not MIT"
 
 
 def _c04(_: bool) -> str | None:
@@ -601,7 +601,7 @@ def _c15(_: bool) -> str | None:
 CHECKS: list[tuple[str, str, Check]] = [
     ("01", "Newly created Kiro Crew application manifest", _c01),
     ("02", "Public repository structure and hygiene", _c02),
-    ("03", "Apache-2.0 license at the root", _c03),
+    ("03", "MIT license at the root", _c03),
     ("04", "Root .kiro/ directory tracked in git", _c04),
     ("05", "All 8 Kiro specifications committed", _c05),
     ("06", "Custom Kiro agents and steering committed", _c06),

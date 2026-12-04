@@ -127,4 +127,4 @@ AgentForge is built on the open-source Kiro Crew application model: role manifes
 
 ## License
 
-Apache License 2.0. See `LICENSE`.
+MIT License. See `LICENSE`.

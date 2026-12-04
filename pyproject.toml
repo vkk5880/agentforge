@@ -7,7 +7,7 @@ name = "agentforge"
 version = "0.1.0"
 description = "AgentForge: stateless mission control over disposable Kiro Crew agents"
 requires-python = ">=3.11"
-license = { text = "Apache-2.0" }
+license = { text = "MIT" }
 dependencies = [
   "fastapi==0.165.1",
   "uvicorn==0.55.0",

@@ -3,7 +3,7 @@
   "slug": "agentforge",
   "version": "0.1.0",
   "description": "Stateless mission control over disposable fresh-session Kiro Crew agents.",
-  "license": "Apache-2.0",
+  "license": "MIT",
   "agentsDir": "agents",
   "backend": {
     "entrypoint": "backend.main:app",
