@@ -57,6 +57,12 @@ def configure_session_factory(factory: async_sessionmaker[AsyncSession] | None) 
     _session_factory = factory
 
 
+def get_session_factory() -> async_sessionmaker[AsyncSession]:
+    if _session_factory is None:
+        raise RuntimeError("session factory not configured; call configure_session_factory")
+    return _session_factory
+
+
 async def get_db_session() -> AsyncGenerator[AsyncSession]:
     if _session_factory is None:
         raise RuntimeError("session factory not configured; call configure_session_factory")

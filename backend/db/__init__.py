@@ -3,6 +3,7 @@ from backend.db.engine import (
     create_db_engine,
     create_session_factory,
     get_db_session,
+    get_session_factory,
     init_db,
 )
 from backend.db.models import (
@@ -23,5 +24,6 @@ __all__ = [
     "create_db_engine",
     "create_session_factory",
     "get_db_session",
+    "get_session_factory",
     "init_db",
 ]

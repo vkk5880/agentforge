@@ -12,10 +12,12 @@ from backend.api import (
     issues_router,
     missions_router,
     permissions_router,
+    stream_router,
     tasks_router,
 )
 from backend.api.common import register_governance_error_handlers
 from backend.api.missions import register_error_handlers
+from backend.api.stream import MissionEventBroadcaster
 from backend.api.tasks import register_task_error_handlers
 from backend.config import Settings, get_settings
 from backend.db import (
@@ -50,6 +52,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app = FastAPI(title=resolved.app_name, lifespan=lifespan)
     app.state.settings = resolved
     app.state.launcher = None
+    app.state.broadcaster = MissionEventBroadcaster()
     app.add_middleware(
         CORSMiddleware,
         allow_origins=UI_ORIGINS,
@@ -71,6 +74,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.include_router(issues_router)
     app.include_router(permissions_router)
     app.include_router(tasks_router)
+    app.include_router(stream_router)
 
     @app.get("/api/v1/health")
     async def health() -> dict[str, str]:

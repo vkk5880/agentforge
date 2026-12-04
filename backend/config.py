@@ -25,6 +25,7 @@ class Settings(BaseSettings):
     worktree_root: Path = PROJECT_ROOT / "data" / "worktrees"
     candidate_worktree: Path | None = None
     max_clarification_rounds: int = Field(default=3, ge=1)
+    sse_heartbeat_seconds: float = Field(default=15.0, gt=0)
 
     @field_validator("database_url")
     @classmethod
