@@ -37,7 +37,7 @@ pythonpath = ["."]
 [tool.ruff]
 line-length = 100
 target-version = "py311"
-extend-exclude = ["scratch", ".venv", "ui"]
+extend-exclude = [".venv", "ui"]
 
 [tool.ruff.lint]
 select = ["E", "F", "I", "UP", "B"]
@@ -47,4 +47,4 @@ python_version = "3.11"
 strict = true
 plugins = ["pydantic.mypy"]
 explicit_package_bases = true
-exclude = ["scratch/", ".venv/"]
+exclude = [".venv/"]

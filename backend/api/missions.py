@@ -10,7 +10,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from backend.agent_runtime import (
     ContextViolationError,
     FreshAgentLauncher,
-    KiroGatewayClientProtocol,
+    HttpKiroGatewayClient,
     KiroGatewayError,
     OutputValidationError,
     SessionIsolationViolationError,
@@ -46,14 +46,14 @@ def get_settings_dep(request: Request) -> Settings:
     return settings
 
 
-def get_gateway_client(request: Request) -> KiroGatewayClientProtocol:
-    gateway: KiroGatewayClientProtocol = request.app.state.gateway_client
+def get_gateway_client(request: Request) -> HttpKiroGatewayClient:
+    gateway: HttpKiroGatewayClient = request.app.state.gateway_client
     return gateway
 
 
 def get_fresh_launcher(
     request: Request,
-    gateway: Annotated[KiroGatewayClientProtocol, Depends(get_gateway_client)],
+    gateway: Annotated[HttpKiroGatewayClient, Depends(get_gateway_client)],
     settings: Annotated[Settings, Depends(get_settings_dep)],
 ) -> FreshAgentLauncher:
     """One launcher per gateway so retired-session tracking survives across requests."""
