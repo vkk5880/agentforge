@@ -97,8 +97,9 @@ class AuditedLauncher:
 
 
 def reset_run_dir(run_dir: Path) -> None:
-    if run_dir.name != ".run":
-        raise SystemExit(f"refusing to wipe {run_dir}: the run directory must be named .run")
+    allowed = (ROOT / "tests" / "e2e" / ".run").resolve()
+    if run_dir.resolve() != allowed and allowed not in run_dir.resolve().parents:
+        raise SystemExit(f"refusing to wipe {run_dir}: it must be {allowed} or sit under it")
     if run_dir.exists():
         shutil.rmtree(run_dir)
     run_dir.mkdir(parents=True)
