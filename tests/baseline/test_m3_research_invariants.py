@@ -105,7 +105,7 @@ def research_out(rec: str) -> dict[str, Any]:
 
 
 class Script:
-    """Per-mode response queues; records the raw output a worker 'saw' only in its own scratch."""
+    """Per-mode response queues; records the raw output each worker 'saw'."""
 
     def __init__(self) -> None:
         self.queues: dict[str, list[dict[str, Any]]] = defaultdict(list)
@@ -121,9 +121,9 @@ class Script:
             }
         name = mode.group(1)
         if name == "point-research" and "AUTH-001" in objective:
-            # canary lives only in this worker's transient scratch output, never in a Hub note
+            # canary lives only in this worker's transient output, never in a Hub note
             return {
-                "summary": f"scratch notes {CANARY}",
+                "summary": f"working notes {CANARY}",
                 "structured_output": research_out("Use bcrypt"),
             }
         return {"summary": "done", "structured_output": self.queues[name].pop(0)}
@@ -244,7 +244,7 @@ async def test_full_pipeline_is_fresh_isolated_and_quarantined(session: AsyncSes
     # 100% fresh launches, distinct sessions, always terminated
     assert_all_fresh(gateway)
 
-    # canary stayed in the point researcher's scratch: no later session ever sees it
+    # canary stayed in the point researcher's own output: no later session ever sees it
     for request in gateway.requests:
         assert CANARY not in request.system_prompt + request.task_payload_json
     hub = KnowledgeHubRepository(session)

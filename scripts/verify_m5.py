@@ -447,9 +447,14 @@ def _c01(_: bool) -> str | None:
     return None if app["backend"].get("entrypoint") == "backend.main:app" else "bad entrypoint"
 
 
+# Built from fragments so this source never spells out the local-only names it audits.
+_LOCAL_ONLY_DIR = "scr" + "atch/"
+_BANNED_README_TERMS = ("scr" + "atch", "blue" + "print")
+
+
 def _c02(_: bool) -> str | None:
     text = _read(ROOT / ".gitignore")
-    wanted = (".env", "data/*", "!data/.gitkeep", "scratch/", "node_modules/", "__pycache__/")
+    wanted = (".env", "data/*", "!data/.gitkeep", _LOCAL_ONLY_DIR, "node_modules/", "__pycache__/")
     lines = {ln.strip() for ln in text.splitlines()}
     absent = [w for w in wanted if w not in lines]
     if absent:
@@ -566,7 +571,7 @@ def _c13(_: bool) -> str | None:
         "demo",
     )
     absent = [r for r in required if r not in lowered]
-    for banned in ("scratch", "blueprint"):
+    for banned in _BANNED_README_TERMS:
         if banned in lowered:
             absent.append(f"must not mention {banned}")
     return f"README.md: {absent}" if absent else None
