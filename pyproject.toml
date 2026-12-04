@@ -26,6 +26,8 @@ dependencies = [
   "mcp==1.30.0",
   "ruff==0.17.6",
   "mypy==2.4.1",
+  "pyyaml==6.0.4",
+  "types-pyyaml==6.0.12.20261122",
 ]
 
 [tool.setuptools.packages.find]
