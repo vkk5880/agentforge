@@ -1,0 +1,31 @@
+---
+inclusion: always
+---
+
+# Architecture and Module Boundaries
+
+Consult this file before creating any file, module, package or directory. The layout below is locked.
+
+## Locked layout
+- `/app.json`, `/pyproject.toml`, `/requirements.txt`, `/docker-compose.yml`, `/.env.example`, `/README.md`
+- `/agents/*.json`: disposable Kiro Crew role templates (master, clarifier, researcher, research-splitter, split-verifier, challenger, research-fixer, research-integrator, permission-agent, architect, implementation-planner, task-splitter, ai-scheduler, implementer, qa-agent, security-agent, group-handler, integration-qa, mission-guardian, final-verifier)
+- `/backend/`: `db/`, `contracts/`, `agent_runtime/`, `mission_engine/`, `knowledge_hub/`, `issue_hub/`, `permissions/`, `research_engine/`, `architect/`, `orchestration/`, `verification/`, `monitoring/`, `api/`, plus `main.py` and `config.py`
+- `/mcp_server/server.py`
+- `/ui/` with `src/api/`, `src/components/`, `src/pages/` (7 Mission Control views)
+- `/scripts/verify_m1.py` .. `/scripts/verify_m5.py`
+- `/tests/` with `fixtures/`, `unit/`, `integration/`, `baseline/`
+- `/data/`: runtime storage only. Contents are gitignored; `.gitkeep` is tracked.
+
+## Non-negotiable boundaries
+1. `/backend/agent_runtime/` owns every Kiro Crew invocation. No other module spawns an agent session.
+2. Every run goes through `ContextFirewall` and `FreshAgentLauncher` with `include_memory=False`, `include_lessons=False`, `include_project=False`, `keep=False`. Never use `spawn_continue` across assignments.
+3. `/backend/knowledge_hub/` and `/backend/permissions/` own access control. Every note read or write validates a scoped backend capability grant.
+4. `/backend/monitoring/mission_guardian.py` is read/report-only. It may inspect state and open issues through `/backend/issue_hub/`. It never mutates the charter, notes, plans or code.
+5. `/mcp_server/` and `/ui/` call validated `/backend/` endpoints. They never duplicate orchestration or permission logic.
+6. Task workers add tests only in `/tests/unit/` and `/tests/integration/`. `/tests/baseline/` changes need an approved `TEST_CHANGE` issue.
+
+## Design principles
+- The MissionController is stateless: all state lives in the database.
+- Agent outputs are untrusted until `OutputValidator` accepts them against strict Pydantic v2 schemas.
+- Public contracts (routes, models, tables, MCP tools) are recorded in the milestone `OUTPUTS.md` registries and kept in sync after each verified task.
+- Recursion, split depth, steps and budgets are bounded by configuration.

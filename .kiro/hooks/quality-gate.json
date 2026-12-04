@@ -1,0 +1,44 @@
+{
+  "name": "agentforge-quality-gate",
+  "description": "Quality and safety checks for AgentForge: tests, lint, types, isolation canary, ACL, and protection of .env and /tests/baseline/.",
+  "version": "1",
+  "hooks": [
+    {
+      "name": "session-start-baseline",
+      "event": "sessionStart",
+      "action": {
+        "type": "command",
+        "command": "git status --short && python -m pytest tests/unit -q -x --maxfail=1"
+      },
+      "description": "Report workspace state and confirm the unit suite is green before work begins."
+    },
+    {
+      "name": "protect-env-and-baseline",
+      "event": "preToolUse",
+      "matcher": { "tools": ["write", "fs_write", "str_replace", "shell"] },
+      "action": {
+        "type": "askAgent",
+        "prompt": "Block this tool call if it writes, deletes, or overwrites .env, or any file under /tests/baseline/ (unless an approved TEST_CHANGE issue is cited), or if it places mocks, fixtures or bypass flags in /backend/, /ui/src/, /mcp_server/ or /agents/. Otherwise allow."
+      },
+      "description": "Protect .env and /tests/baseline/ and keep production folders free of mocks."
+    },
+    {
+      "name": "agent-stop-verification",
+      "event": "agentStop",
+      "action": {
+        "type": "command",
+        "command": "ruff check . && mypy --strict backend mcp_server && python -m pytest tests/unit tests/integration tests/baseline -q && (cd ui && npx tsc --noEmit)"
+      },
+      "description": "Run pytest (including the isolation canary and ACL integration tests), ruff, mypy --strict and tsc --noEmit."
+    },
+    {
+      "name": "agent-stop-isolation-and-acl",
+      "event": "agentStop",
+      "action": {
+        "type": "command",
+        "command": "python -m pytest tests/integration -q -k 'canary or isolation or acl'"
+      },
+      "description": "Re-run the fresh-session isolation canary and ACL checks."
+    }
+  ]
+}
