@@ -20,7 +20,8 @@ async function openNode(page: import("@playwright/test").Page, testId: string): 
   await openApp(page);
   await selectMission(page, seedIds().demo);
   await gotoView(page, "Agent Network");
-  await page.getByTestId(testId).click();
+  // a mission can hold several runs of one role; they share the role settings, so the first one is enough
+  await page.getByTestId(testId).first().click();
   await expect(page.getByTestId("settings-panel")).toBeVisible();
 }
 
@@ -100,14 +101,15 @@ test.describe("node settings panel", () => {
       "From the Master node, grant read access to a Research Library path, see it listed, revoke it, and find both actions in the audit log.",
     );
     await openNode(page, "node-master");
-    await page.getByLabel("Path").fill("Research/E2E/Panel");
+    const path = `Research/E2E/Panel-${Date.now()}`;
+    await page.getByLabel("Path").fill(path);
     await page.getByLabel("Reason", { exact: true }).fill("e2e: panel grant");
     await page.getByTestId("add-grant").click();
     const list = page.getByTestId("grant-list");
-    await expect(list).toContainText("Research/E2E/Panel");
+    await expect(list).toContainText(path);
     expect((await audit(request, "acl.grant")).length).toBeGreaterThan(0);
-    await list.locator("li", { hasText: "Research/E2E/Panel" }).getByRole("button").click();
-    await expect(list).not.toContainText("Research/E2E/Panel");
+    await page.getByRole("button", { name: `Revoke grant RESEARCH_LIBRARY/${path}`, exact: true }).click();
+    await expect(page.getByRole("button", { name: `Revoke grant RESEARCH_LIBRARY/${path}`, exact: true })).toHaveCount(0);
     expect((await audit(request, "acl.revoke")).length).toBeGreaterThan(0);
     await pause(page, 1200);
   });
