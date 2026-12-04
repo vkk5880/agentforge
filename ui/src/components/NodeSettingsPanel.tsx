@@ -277,7 +277,13 @@ function EdgeSection({
       </p>
     );
   }
-  return <p className="text-sm text-slate-300">This agent was spawned by its parent.</p>;
+  return (
+    <p className="text-sm text-slate-300">
+      {edge.kind === "spawned_by" && edge.inferred
+        ? "Inferred link: no record names the parent. It follows from run order and roles."
+        : "Recorded link between this agent and the mission."}
+    </p>
+  );
 }
 
 interface Draft {
@@ -377,9 +383,22 @@ function AgentSection({
         <label className="block text-sm" htmlFor="set-timeout">Timeout (seconds)</label>
         <input id="set-timeout" type="number" className={inputClass} value={draft.timeout} onChange={(e) => set({ timeout: e.target.value })} />
         <label className="block text-sm" htmlFor="set-retries">Max retries</label>
-        <input id="set-retries" type="number" className={inputClass} value={draft.retries} onChange={(e) => set({ retries: e.target.value })} />
+        <input id="set-retries" type="number" className={inputClass} value={draft.retries} readOnly={!current.max_retries_editable} onChange={(e) => set({ retries: e.target.value })} />
         <label className="block text-sm" htmlFor="set-rounds">Max challenge rounds</label>
-        <input id="set-rounds" type="number" className={inputClass} value={draft.rounds} onChange={(e) => set({ rounds: e.target.value })} />
+        <input id="set-rounds" type="number" className={inputClass} value={draft.rounds} readOnly={!current.max_challenge_rounds_editable} onChange={(e) => set({ rounds: e.target.value })} />
+        {!current.max_retries_editable || !current.max_challenge_rounds_editable ? (
+          <p data-testid="limits-read-only" className="text-xs text-slate-400">
+            {[
+              !current.max_retries_editable ? "Max retries" : null,
+              !current.max_challenge_rounds_editable ? "Max challenge rounds" : null,
+            ]
+              .filter((x) => x !== null)
+              .join(" and ")}{" "}
+            {!current.max_retries_editable && !current.max_challenge_rounds_editable ? "are" : "is"} read-only:
+            no loop reads {!current.max_retries_editable && !current.max_challenge_rounds_editable ? "them" : "it"} for
+            this role, so a saved change would have no effect.
+          </p>
+        ) : null}
         <label className="block text-sm" htmlFor="set-model">Model</label>
         <select id="set-model" className={inputClass} value={draft.model} onChange={(e) => set({ model: e.target.value })}>
           <option value="">Default model</option>

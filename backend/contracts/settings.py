@@ -84,6 +84,9 @@ class EffectiveRoleSettings(BaseModel):
 
 
 class RoleSettingsView(EffectiveRoleSettings):
+    # False means no loop reads that limit for this role; the value is shown but not editable.
+    max_retries_editable: bool = True
+    max_challenge_rounds_editable: bool = True
     updated_by: str | None = None
     updated_at: datetime | None = None
     reason: str | None = None

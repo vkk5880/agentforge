@@ -40,7 +40,7 @@ def update(**patch: object) -> RoleSettingsUpdate:
         "expected_version": 0,
         "budget_ceiling_usd": Decimal("5"),
         "timeout_seconds": 60,
-        "max_retries": 2,
+        "max_retries": 3,
         "max_challenge_rounds": 2,
         "model": None,
         "reason": "test",
@@ -100,9 +100,9 @@ async def test_service_versions_and_conflicts(session: AsyncSession) -> None:
         await service.update_role("architect", update(expected_version=0), "alice", "human")
     assert conflict.value.current == 1
     second, _ = await service.update_role(
-        "architect", update(expected_version=1, max_retries=7), "bob", "human"
+        "architect", update(expected_version=1, budget_ceiling_usd=Decimal("7")), "bob", "human"
     )
-    assert second.version == 2 and second.max_retries == 7
+    assert second.version == 2 and second.budget_ceiling_usd == Decimal("7")
     assert [v.version for v in await service.history("architect")] == [2, 1]
 
 

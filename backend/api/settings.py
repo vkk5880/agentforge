@@ -32,6 +32,7 @@ from backend.settings_engine.provider import RoleBudgetExceededError, RoleDefaul
 from backend.settings_engine.service import (
     InvalidModelError,
     RoleSettingsService,
+    SettingNotConsumedError,
     SettingsVersionConflictError,
     UnknownRoleError,
 )
@@ -71,6 +72,9 @@ def register_settings_error_handlers(app: FastAPI) -> None:
     async def invalid_model(_: Request, exc: Exception) -> JSONResponse:
         return _json(status.HTTP_422_UNPROCESSABLE_CONTENT, "INVALID_MODEL", exc)
 
+    async def not_consumed(_: Request, exc: Exception) -> JSONResponse:
+        return _json(status.HTTP_422_UNPROCESSABLE_CONTENT, "SETTING_NOT_CONSUMED", exc)
+
     async def unavailable(_: Request, exc: Exception) -> JSONResponse:
         assert isinstance(exc, GatewayUnavailableError)
         return _json(
@@ -102,6 +106,7 @@ def register_settings_error_handlers(app: FastAPI) -> None:
     app.add_exception_handler(UnknownRoleError, unknown_role)
     app.add_exception_handler(SettingsVersionConflictError, conflict)
     app.add_exception_handler(InvalidModelError, invalid_model)
+    app.add_exception_handler(SettingNotConsumedError, not_consumed)
     app.add_exception_handler(GatewayUnavailableError, unavailable)
     app.add_exception_handler(RoleBudgetExceededError, role_budget)
 

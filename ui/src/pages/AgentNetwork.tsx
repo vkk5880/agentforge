@@ -104,7 +104,7 @@ function edgeLabel(edge: GraphEdge): string | undefined {
 function edgeStyle(edge: GraphEdge): { stroke: string; dash?: string } {
   switch (edge.kind) {
     case "spawned_by":
-      return { stroke: "#64748b" };
+      return edge.inferred ? { stroke: "#64748b", dash: "5 4" } : { stroke: "#64748b" };
     case "hub_read":
       return edge.allowed ? { stroke: "#38bdf8" } : { stroke: "#ef4444", dash: "4 3" };
     case "hub_write":
@@ -163,6 +163,8 @@ const LEGEND: { label: string; swatch: string }[] = [
   { label: "failed", swatch: "bg-red-500" },
   { label: "Hub read", swatch: "bg-sky-400" },
   { label: "Hub write", swatch: "bg-emerald-400" },
+  { label: "spawned by (recorded)", swatch: "bg-slate-500" },
+  { label: "spawned by (inferred, dashed)", swatch: "border border-dashed border-slate-400 bg-transparent" },
   { label: "refused or denied", swatch: "bg-red-500" },
   { label: "permission pending", swatch: "bg-amber-400" },
   { label: "Guardian issue", swatch: "bg-pink-400" },

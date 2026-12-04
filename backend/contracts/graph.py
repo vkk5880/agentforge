@@ -67,6 +67,8 @@ class SpawnedByEdge(BaseModel):
     id: str
     source: str
     target: str
+    # True when no record names the parent and the link follows from run order and roles.
+    inferred: bool = False
 
 
 class HubAccessEdge(BaseModel):
@@ -136,9 +138,12 @@ class MissionGraph(BaseModel):
     edges: list[GraphEdge]
 
 
-def spawned_by_edge(child_node: str, parent_node: str) -> SpawnedByEdge:
+def spawned_by_edge(child_node: str, parent_node: str, inferred: bool = False) -> SpawnedByEdge:
     return SpawnedByEdge(
-        id=_edge_id("spawned_by", child_node, parent_node), source=child_node, target=parent_node
+        id=_edge_id("spawned_by", child_node, parent_node),
+        source=child_node,
+        target=parent_node,
+        inferred=inferred,
     )
 
 

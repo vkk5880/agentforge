@@ -9,8 +9,8 @@ BODY: dict[str, Any] = {
     "expected_version": 0,
     "budget_ceiling_usd": "12.50",
     "timeout_seconds": 90,
-    "max_retries": 4,
-    "max_challenge_rounds": 3,
+    "max_retries": 3,  # the defaults: only the planner and verifier roles may change them
+    "max_challenge_rounds": 2,
     "model": "claude-sonnet-4",
     "reason": "tighten the planner",
 }
@@ -29,12 +29,12 @@ async def test_list_and_get_defaults(tmp_path: Path) -> None:
 async def test_put_versions_audits_and_conflicts(tmp_path: Path) -> None:
     async with network_app(tmp_path) as h:
         url = "/api/v1/settings/roles/implementation-planner"
-        ok = await h.client.put(url, json=BODY, headers=HUMAN)
+        ok = await h.client.put(url, json={**BODY, "max_retries": 4}, headers=HUMAN)
         assert ok.status_code == 200, ok.text
         saved = ok.json()
         assert saved["version"] == 1 and saved["source"] == "override"
         assert saved["budget_ceiling_usd"] == "12.50" and saved["updated_by"] == "alice"
-        stale = await h.client.put(url, json=BODY, headers=HUMAN)
+        stale = await h.client.put(url, json={**BODY, "max_retries": 4}, headers=HUMAN)
         assert stale.status_code == 409
         assert stale.json()["code"] == "SETTINGS_VERSION_CONFLICT"
         assert stale.json()["current_version"] == 1
@@ -136,3 +136,23 @@ async def test_put_publishes_setting_changed_event(tmp_path: Path) -> None:
         assert event.event_type == "graph.setting_changed"
         assert event.payload["role"] == "master" and event.payload["version"] == 1
         assert "budget_ceiling_usd" in event.payload["changed_fields"]
+
+
+async def test_limits_no_loop_reads_are_read_only(tmp_path: Path) -> None:
+    async with network_app(tmp_path) as h:
+        roles = {r["role"]: r for r in (await h.client.get("/api/v1/settings/roles")).json()}
+        assert roles["architect"]["max_retries_editable"] is False
+        assert roles["architect"]["max_challenge_rounds_editable"] is False
+        assert roles["implementation-planner"]["max_retries_editable"] is True
+        assert roles["research-verifier"]["max_challenge_rounds_editable"] is True
+        for patch in ({"max_retries": 5}, {"max_challenge_rounds": 5}):
+            r = await h.client.put(
+                "/api/v1/settings/roles/architect", json={**BODY, **patch}, headers=HUMAN
+            )
+            assert r.status_code == 422 and r.json()["code"] == "SETTING_NOT_CONSUMED"
+        ok = await h.client.put(
+            "/api/v1/settings/roles/implementation-planner",
+            json={**BODY, "max_retries": 6},
+            headers=HUMAN,
+        )
+        assert ok.status_code == 200 and ok.json()["max_retries"] == 6

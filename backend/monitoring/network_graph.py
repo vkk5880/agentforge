@@ -6,7 +6,9 @@ decisions with their logged requests and human resolutions, and Mission Guardian
 ``spawned_by`` links: a permission-agent run is spawned by the run that filed the request (both
 ids are recorded on the decision). Every other audited run is spawned by the latest earlier
 Master run of the mission, else by the mission node. The audit rows carry no parent field, so
-that second rule follows from the recorded order and roles only.
+that second rule follows from the recorded order and roles only, so those edges carry
+``inferred=true``. Recording a parent run id was not possible: the launcher is not told which
+run asked for the spawn.
 """
 
 from datetime import UTC, datetime
@@ -231,7 +233,13 @@ class MissionGraphAssembler:
             nodes.put(row.run_id, run_node(row, cost_of(row.run_id), status), authoritative=True)
             parent = latest_master if row.agent_role != "master" and latest_master else None
             if row.run_id not in reviewer_runs:
-                edges.append(spawned_by_edge(run_node_id(row.run_id), parent or root))
+                # only a Master run's link to the mission is structural; every other parent is
+                # a guess from order and role, so the edge says so
+                edges.append(
+                    spawned_by_edge(
+                        run_node_id(row.run_id), parent or root, row.agent_role != "master"
+                    )
+                )
             if row.agent_role == "master":
                 latest_master = run_node_id(row.run_id)
 

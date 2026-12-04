@@ -342,6 +342,8 @@ interface GraphEdgeBase {
 
 export interface SpawnedByEdge extends GraphEdgeBase {
   kind: "spawned_by";
+  /** True when no record names the parent; the link follows from run order and roles. */
+  inferred: boolean;
 }
 
 export interface HubAccessEdge extends GraphEdgeBase {
@@ -411,6 +413,9 @@ export interface RoleSettings {
   timeout_seconds: number;
   max_retries: number;
   max_challenge_rounds: number;
+  /** False when no loop reads the limit for this role, so it is shown read-only. */
+  max_retries_editable: boolean;
+  max_challenge_rounds_editable: boolean;
   model: string | null;
   version: number;
   source: "default" | "override";

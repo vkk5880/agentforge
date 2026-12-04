@@ -51,7 +51,7 @@ function graph(): MissionGraph {
       node({ id: "run:g1", kind: "run", label: "MISSION_GUARDIAN", role: "MISSION_GUARDIAN", status: "done" }),
     ],
     edges: [
-      { id: "sp:r1", kind: "spawned_by", source: "run:r1", target: "mission:m1" },
+      { id: "sp:r1", kind: "spawned_by", source: "run:r1", target: "mission:m1", inferred: true },
       {
         id: "hub:r1",
         kind: "hub_read",
@@ -75,6 +75,8 @@ function settings(overrides: Partial<RoleSettings> = {}): RoleSettings {
     timeout_seconds: 600,
     max_retries: 3,
     max_challenge_rounds: 2,
+    max_retries_editable: true,
+    max_challenge_rounds_editable: true,
     model: null,
     version: 4,
     source: "override",
@@ -112,6 +114,30 @@ describe("AgentNetwork", () => {
     expect(flow.edges[2]?.animated).toBe(true);
     expect(screen.getByRole("list", { name: "Legend" })).toBeInTheDocument();
     expect(screen.getByTestId("pending-d1")).toBeInTheDocument();
+  });
+
+  it("draws inferred spawn edges dashed and lists them in the legend", async () => {
+    setup();
+    const flow = toFlow(graph(), new Set());
+    expect(flow.edges[0]?.style?.strokeDasharray).toBe("5 4");
+    const recorded = graph();
+    recorded.edges = [{ id: "sp:r1", kind: "spawned_by", source: "run:r1", target: "mission:m1", inferred: false }];
+    expect(toFlow(recorded, new Set()).edges[0]?.style?.strokeDasharray).toBeUndefined();
+    expect(await screen.findByText("spawned by (inferred, dashed)")).toBeInTheDocument();
+  });
+
+  it("shows limits no loop reads as read-only with an explanation", async () => {
+    setup({
+      getRoleSettings: vi
+        .fn()
+        .mockResolvedValue(settings({ max_retries_editable: false, max_challenge_rounds_editable: true })),
+    });
+    fireEvent.click(await screen.findByTestId("node-implementation-worker"));
+    const panel = await screen.findByTestId("settings-panel");
+    await waitFor(() => expect(within(panel).getByLabelText("Max retries")).toHaveValue(3));
+    expect(within(panel).getByLabelText("Max retries")).toHaveAttribute("readonly");
+    expect(within(panel).getByLabelText("Max challenge rounds")).not.toHaveAttribute("readonly");
+    expect(within(panel).getByTestId("limits-read-only")).toHaveTextContent("Max retries is read-only");
   });
 
   it("shows an error state and an empty state", async () => {

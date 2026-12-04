@@ -9,6 +9,11 @@ from backend.config import Settings
 from backend.contracts.settings import EffectiveRoleSettings
 from backend.settings_engine.models import RoleSettingRow
 
+# Only these roles have a loop that reads the limit. Any other role would store a value that
+# nothing consults, so the service refuses to change it and the UI shows it read-only.
+RETRY_LIMIT_ROLES = frozenset({"implementation-planner"})
+CHALLENGE_ROUND_ROLES = frozenset({"research-verifier"})
+
 
 class RoleBudgetExceededError(Exception):
     def __init__(self, role: str, spent: Decimal, ceiling: Decimal) -> None:

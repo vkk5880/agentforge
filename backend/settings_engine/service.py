@@ -17,7 +17,12 @@ from backend.contracts.settings import (
 from backend.db.models import utcnow
 from backend.settings_engine.audit import write_audit
 from backend.settings_engine.models import RoleSettingRow, RoleSettingVersionRow
-from backend.settings_engine.provider import RoleDefaults, effective_from_row
+from backend.settings_engine.provider import (
+    CHALLENGE_ROUND_ROLES,
+    RETRY_LIMIT_ROLES,
+    RoleDefaults,
+    effective_from_row,
+)
 
 
 class UnknownRoleError(LookupError):
@@ -26,6 +31,10 @@ class UnknownRoleError(LookupError):
 
 class InvalidModelError(ValueError):
     pass
+
+
+class SettingNotConsumedError(ValueError):
+    """The limit is not read by any loop for this role, so changing it would change nothing."""
 
 
 class SettingsVersionConflictError(Exception):
@@ -50,6 +59,8 @@ def _view(role: str, row: RoleSettingRow | None, defaults: RoleDefaults) -> Role
     effective = effective_from_row(role, row, defaults)
     return RoleSettingsView(
         **effective.model_dump(),
+        max_retries_editable=role in RETRY_LIMIT_ROLES,
+        max_challenge_rounds_editable=role in CHALLENGE_ROUND_ROLES,
         updated_by=row.updated_by if row else None,
         updated_at=row.updated_at if row else None,
         reason=row.reason if row else None,
@@ -114,6 +125,13 @@ class RoleSettingsService:
         current = _view(role, row, self._defaults)
         if body.expected_version != current.version:
             raise SettingsVersionConflictError(role, body.expected_version, current.version)
+        if body.max_retries != current.max_retries and not current.max_retries_editable:
+            raise SettingNotConsumedError(f"max_retries is not used by role {role}")
+        if (
+            body.max_challenge_rounds != current.max_challenge_rounds
+            and not current.max_challenge_rounds_editable
+        ):
+            raise SettingNotConsumedError(f"max_challenge_rounds is not used by role {role}")
         if body.model is not None and body.model != current.model:
             names = {m.name for m in await self._catalog.list_models()}
             if body.model not in names:

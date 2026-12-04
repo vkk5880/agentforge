@@ -144,6 +144,16 @@ async def test_graph_is_assembled_from_real_rows(tmp_path: Path) -> None:
             (pid, "run:RUN-W") for pid in permission_runs
         }
         assert any(e.target == f"mission:{mission}" for e in spawned)
+        # the requester is recorded on the decision; every other parent is a guess from order
+        assert all(not e.inferred for e in spawned if e.source in permission_runs)
+        by_role = {n.id: n.role for n in runs.values()}
+        assert all(not e.inferred for e in spawned if by_role.get(e.source) == "master")
+        guessed = [
+            e
+            for e in spawned
+            if e.source not in permission_runs and by_role.get(e.source) != "master"
+        ]
+        assert guessed and all(e.inferred for e in guessed)
 
         writes = edges_of(graph, "hub_write")
         assert [(e.source, e.zone, e.path, e.allowed) for e in writes] == [
