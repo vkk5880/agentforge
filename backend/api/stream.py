@@ -2,7 +2,7 @@
 
 import asyncio
 import json
-from collections.abc import AsyncIterator, Awaitable, Callable
+from collections.abc import AsyncGenerator, Awaitable, Callable
 from typing import Annotated
 
 from fastapi import APIRouter, Depends, HTTPException, Request, status
@@ -32,7 +32,7 @@ async def mission_event_stream(
     heartbeat_seconds: float,
     last_event_id: str | None = None,
     is_disconnected: Callable[[], Awaitable[bool]] | None = None,
-) -> AsyncIterator[str]:
+) -> AsyncGenerator[str, None]:
     with broadcaster.subscribe(mission_id) as queue:
         for event in broadcaster.history_after(mission_id, last_event_id):
             yield format_frame(event)

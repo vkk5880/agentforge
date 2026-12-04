@@ -59,9 +59,11 @@ def move(
 
 
 async def open_issue(
-    repo: IssueHubRepository, role: str = "RESEARCH_WORKER", **kw: IssueSeverity
+    repo: IssueHubRepository,
+    role: str = "RESEARCH_WORKER",
+    severity: IssueSeverity = IssueSeverity.MANDATORY,
 ) -> IssueRecord:
-    return await repo.open_issue(M, create(**kw), "opener", "RUN-OPEN", role)
+    return await repo.open_issue(M, create(severity=severity), "opener", "RUN-OPEN", role)
 
 
 async def to_fixed(repo: IssueHubRepository, issue_id: str) -> None:

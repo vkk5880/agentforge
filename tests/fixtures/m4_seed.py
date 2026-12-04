@@ -1,6 +1,7 @@
 """Test-only seeding helpers and scripted payloads for the M4 architect and execution tests."""
 
 import json
+from collections.abc import Callable
 from typing import Any
 
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -43,7 +44,7 @@ def spec_payload(
 
 def architect_handler(
     modules: tuple[str, ...] = MODULES, verdict: dict[str, Any] | None = None
-) -> Any:
+) -> Callable[[Any], dict[str, Any]]:
     def handle(packet: Any) -> dict[str, Any]:
         mode = mode_of(packet)
         if mode == "architecture-design":

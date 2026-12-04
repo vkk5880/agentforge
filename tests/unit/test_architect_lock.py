@@ -63,7 +63,7 @@ async def test_valid_lock_is_persisted_in_table_and_hub(session: AsyncSession) -
     assert [(r.arch_version, r.status) for r in rows] == [(1, "LOCKED")]
     assert record.spec.module_names() == ["catalog", "payments"]
     with pytest.raises(Exception, match="frozen"):
-        record.spec.modules[0].name = "other"  # type: ignore[misc]
+        record.spec.modules[0].name = "other"
     hub = await KnowledgeHubRepository(session).read_artifact(
         MID, "ACCESS_CONTROL_DECISIONS", "architecture/lock_v1.json"
     )
@@ -76,11 +76,12 @@ async def test_failed_or_inconsistent_review_blocks_lock_and_opens_issue(
     session: AsyncSession,
 ) -> None:
     await seed_research(session)
-    for verdict in (
+    verdicts: list[dict[str, Any]] = [
         {"verdict": "FAIL", "defects": ["payments lacks a refund contract"]},
         {"verdict": "PASS", "defects": ["contradiction"]},
         {"defects": []},
-    ):
+    ]
+    for verdict in verdicts:
         service = ArchitectAuthorityService(
             session, ScriptedLauncher(architect_handler(verdict=verdict))
         )

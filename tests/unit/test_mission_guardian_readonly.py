@@ -271,7 +271,7 @@ async def test_unconfirmed_or_unknown_findings_open_nothing(session: AsyncSessio
 async def test_broadcaster_orders_events_and_cleans_up() -> None:
     broadcaster = MissionEventBroadcaster()
     stream = mission_event_stream(broadcaster, MID, heartbeat_seconds=0.05)
-    first = asyncio.create_task(anext(stream))
+    first = asyncio.ensure_future(anext(stream))
     await asyncio.sleep(0)
     await asyncio.sleep(0)
     assert broadcaster.subscriber_count(MID) == 1

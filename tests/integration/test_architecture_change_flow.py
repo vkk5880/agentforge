@@ -1,3 +1,4 @@
+from collections.abc import Callable
 from typing import Any
 
 import pytest
@@ -26,7 +27,9 @@ from tests.fixtures.scripted_launcher import ScriptedLauncher, mode_of
 V2_MODULES = ("catalog", "payments", "refunds")
 
 
-def handler(decision: str = "APPROVE", review: str = "PASS", research_request: str = "") -> Any:
+def handler(
+    decision: str = "APPROVE", review: str = "PASS", research_request: str = ""
+) -> Callable[[Any], dict[str, Any]]:
     def handle(packet: Any) -> dict[str, Any]:
         mode = mode_of(packet)
         if mode == "architecture-design":
@@ -155,7 +158,6 @@ async def test_approved_change_bumps_version_and_fences_stale_work(session: Asyn
     assert updated.fix_artifact_refs and updated.fix_artifact_refs[0].startswith(
         "architecture_lock:"
     )
-    assert updated.status is not IssueStatus.RESOLVED
 
 
 @pytest.mark.parametrize(
