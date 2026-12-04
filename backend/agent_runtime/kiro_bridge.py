@@ -30,9 +30,10 @@ from typing import Any, Literal, Protocol
 from urllib.parse import urlsplit
 
 import httpx
-from pydantic import BaseModel, ConfigDict
+from pydantic import BaseModel, ConfigDict, Field, JsonValue
 
 from backend.config import Settings
+from backend.contracts.settings import GatewayModel
 
 
 class SessionIsolationViolationError(Exception):
@@ -41,6 +42,14 @@ class SessionIsolationViolationError(Exception):
 
 class KiroGatewayError(Exception):
     pass
+
+
+class GatewayUnavailableError(KiroGatewayError):
+    """The gateway could not answer (unreachable, signed out, still starting or erroring)."""
+
+    def __init__(self, message: str, code: str | None = None) -> None:
+        super().__init__(message)
+        self.code = code
 
 
 class KiroSpawnRequest(BaseModel):
@@ -52,6 +61,8 @@ class KiroSpawnRequest(BaseModel):
     packet_id: str
     system_prompt: str
     task_payload_json: str
+    model: str | None = None
+    timeout_seconds: float | None = Field(default=None, gt=0)
     include_memory: Literal[False] = False
     include_lessons: Literal[False] = False
     include_project: Literal[False] = False
@@ -254,8 +265,9 @@ class HttpKiroGatewayClient:
             "silent": True,
             "label": request.packet_id,
         }
-        if self._model:
-            body["model"] = self._model
+        chosen_model = request.model or self._model
+        if chosen_model:
+            body["model"] = chosen_model
         if self._max_turns is not None:
             body["max_turns"] = self._max_turns
         return body
@@ -269,18 +281,18 @@ class HttpKiroGatewayClient:
         except (httpx.HTTPError, ValueError, KeyError, TypeError) as exc:
             raise KiroGatewayError(f"spawn_run failed: {exc.__class__.__name__}: {exc}") from exc
         try:
-            output = await self._await_output(run_id)
+            output = await self._await_output(run_id, request.timeout_seconds or self._timeout)
         except BaseException:
             await self._delete_quietly(run_id)
             raise
         return KiroRawRunResponse(run_id=run_id, session_id=run_id, output=output)
 
-    async def _await_output(self, run_id: str) -> dict[str, Any]:
-        deadline = self._clock() + self._timeout
+    async def _await_output(self, run_id: str, timeout: float) -> dict[str, Any]:
+        deadline = self._clock() + timeout
         while True:
             remaining = deadline - self._clock()
             if remaining <= 0:
-                raise KiroGatewayError(f"run {run_id} did not finish within {self._timeout}s")
+                raise KiroGatewayError(f"run {run_id} did not finish within {timeout}s")
             wait = min(remaining, _MAX_POLL_WAIT_SECONDS)
             try:
                 response = await self._send(
@@ -319,6 +331,53 @@ class HttpKiroGatewayClient:
             response.raise_for_status()
         except httpx.HTTPError as exc:
             raise KiroGatewayError(f"terminate_session failed: {exc}") from exc
+
+    async def _get_json(self, path: str) -> Any:
+        try:
+            response = await self._send("GET", path)
+        except (httpx.HTTPError, KiroGatewayError) as exc:
+            raise GatewayUnavailableError(f"gateway unreachable: {exc.__class__.__name__}") from exc
+        if response.status_code >= 400:
+            code: str | None = None
+            try:
+                body = response.json()
+                code = str(body["code"]) if isinstance(body, dict) and "code" in body else None
+            except ValueError:
+                code = None
+            raise GatewayUnavailableError(
+                f"gateway answered {response.status_code} for {path}", code=code
+            )
+        try:
+            return response.json()
+        except ValueError as exc:
+            raise GatewayUnavailableError(f"gateway returned invalid JSON for {path}") from exc
+
+    async def list_models(self) -> list[GatewayModel]:
+        """The live ``GET /api/models`` list, as the dashboard pickers show it."""
+        data = await self._get_json("/api/models")
+        items = data.get("models") if isinstance(data, dict) else data
+        if not isinstance(items, list):
+            raise GatewayUnavailableError("gateway model list has an unexpected shape")
+        models: list[GatewayModel] = []
+        for item in items:
+            if isinstance(item, str):
+                models.append(GatewayModel(name=item))
+            elif isinstance(item, dict):
+                name = item.get("name") or item.get("id")
+                if isinstance(name, str) and name:
+                    description = item.get("description")
+                    models.append(
+                        GatewayModel(
+                            name=name,
+                            description=description if isinstance(description, str) else "",
+                        )
+                    )
+        return models
+
+    async def agent_catalog(self) -> JsonValue:
+        """The live ``GET /api/agents/catalog`` answer, passed through as JSON."""
+        data: JsonValue = await self._get_json("/api/agents/catalog")
+        return data
 
     async def aclose(self) -> None:
         await self._client.aclose()

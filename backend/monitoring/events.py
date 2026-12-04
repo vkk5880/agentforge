@@ -18,6 +18,9 @@ EventType = Literal[
     "permission_decided",
     "guardian_alert",
     "passport_recorded",
+    "graph.node_updated",
+    "graph.edge_added",
+    "graph.setting_changed",
     "heartbeat",
 ]
 
@@ -71,6 +74,17 @@ class MissionEventBroadcaster:
             if event.event_id == last_event_id:
                 return events[index + 1 :]
         return events
+
+    async def publish_to_active_missions(
+        self, event_type: EventType, payload: dict[str, Any]
+    ) -> int:
+        """Send a system-wide change (settings, ACL) to every mission with a live stream."""
+        mission_ids = sorted(set(self._subscribers) | set(self._history))
+        for mission_id in mission_ids:
+            await self.publish(
+                SSEEventEnvelope(mission_id=mission_id, event_type=event_type, payload=payload)
+            )
+        return len(mission_ids)
 
     async def publish(self, event: SSEEventEnvelope) -> None:
         if event.event_type != "heartbeat":

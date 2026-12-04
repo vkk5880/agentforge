@@ -1,6 +1,6 @@
 """Shared caller identity, capability enforcement and governance error mapping."""
 
-from typing import Annotated, Any
+from typing import Annotated, Any, Literal
 
 from fastapi import Depends, FastAPI, Header, Request, status
 from fastapi.responses import JSONResponse
@@ -64,6 +64,42 @@ def get_identity(
 
 
 Identity = Annotated[AgentIdentity, Depends(get_identity)]
+
+HUMAN_OWNER = "human-owner"
+
+
+class PrincipalForbiddenError(Exception):
+    """The caller is not the Master or the human owner."""
+
+
+class Principal(BaseModel):
+    """The only callers allowed to change settings, ACL grants and permission decisions."""
+
+    model_config = ConfigDict(frozen=True)
+
+    kind: Literal["master", "human-owner"]
+    actor: str
+
+
+def get_principal(
+    x_principal: Annotated[str | None, Header()] = None,
+    x_principal_id: Annotated[str | None, Header(max_length=128)] = None,
+    x_agent_role: Annotated[str | None, Header()] = None,
+    x_agent_id: Annotated[str | None, Header(max_length=128)] = None,
+) -> Principal:
+    """Resolve the caller. Defined once; every state-changing settings route depends on it."""
+    if x_agent_role is not None:
+        if x_agent_role != AgentRole.MASTER.value or not x_agent_id:
+            raise PrincipalForbiddenError(
+                f"role {x_agent_role} may not change settings; only the Master or the human owner"
+            )
+        return Principal(kind="master", actor=x_agent_id)
+    if x_principal == HUMAN_OWNER:
+        return Principal(kind="human-owner", actor=(x_principal_id or HUMAN_OWNER).strip())
+    raise PrincipalForbiddenError("only the Master or the human owner may change settings")
+
+
+PrincipalDep = Annotated[Principal, Depends(get_principal)]
 
 
 async def require_mission(mission_id: str, session: Session) -> str:
@@ -141,6 +177,7 @@ def register_governance_error_handlers(app: FastAPI) -> None:
     conflict = status.HTTP_409_CONFLICT
     not_found = status.HTTP_404_NOT_FOUND
     app.add_exception_handler(PermissionDeniedError, _handler(forbidden, "PERMISSION_DENIED"))
+    app.add_exception_handler(PrincipalForbiddenError, _handler(forbidden, "PRINCIPAL_FORBIDDEN"))
     app.add_exception_handler(
         SensitivePolicyViolationError, _handler(forbidden, "SENSITIVE_POLICY_VIOLATION")
     )

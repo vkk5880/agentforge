@@ -10,6 +10,7 @@ from backend.agent_runtime.fresh_launcher import (
     load_role_manifest,
 )
 from backend.agent_runtime.kiro_bridge import (
+    GatewayUnavailableError,
     HttpKiroGatewayClient,
     KiroGatewayClientProtocol,
     KiroGatewayError,
@@ -26,6 +27,7 @@ __all__ = [
     "ContextFirewall",
     "ContextViolationError",
     "FreshAgentLauncher",
+    "GatewayUnavailableError",
     "HttpKiroGatewayClient",
     "KiroGatewayClientProtocol",
     "KiroGatewayError",

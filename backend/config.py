@@ -48,6 +48,8 @@ class Settings(BaseSettings):
     worktree_root: Path = PROJECT_ROOT / "data" / "worktrees"
     candidate_worktree: Path | None = None
     max_clarification_rounds: int = Field(default=3, ge=1)
+    role_default_max_retries: int = Field(default=3, ge=1)
+    role_default_max_challenge_rounds: int = Field(default=2, ge=1)
     sse_heartbeat_seconds: float = Field(default=15.0, gt=0)
     budget_ceiling_usd: Decimal = Field(default=Decimal("25.00"), ge=0)
     prompt_usd_per_1k: Decimal = Field(default=Decimal("0.003"), ge=0)

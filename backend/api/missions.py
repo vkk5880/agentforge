@@ -18,12 +18,14 @@ from backend.agent_runtime import (
 from backend.config import Settings
 from backend.contracts import ClarificationAnswer, MissionCreateRequest, MissionRecordResponse
 from backend.contracts.mission import NonBlank
-from backend.db import get_db_session
+from backend.db import get_db_session, get_session_factory
 from backend.mission_engine import (
     InvalidStageTransitionError,
     MissionController,
     MissionNotFoundError,
 )
+from backend.settings_engine.provider import RoleDefaults
+from backend.settings_engine.reader import DbRoleSettingsReader
 
 router = APIRouter(prefix="/api/v1/missions", tags=["missions"])
 
@@ -59,7 +61,13 @@ def get_fresh_launcher(
     """One launcher per gateway so retired-session tracking survives across requests."""
     launcher: FreshAgentLauncher | None = getattr(request.app.state, "launcher", None)
     if launcher is None or launcher.gateway is not gateway:
-        launcher = FreshAgentLauncher(gateway, settings.agents_dir)
+        launcher = FreshAgentLauncher(
+            gateway,
+            settings.agents_dir,
+            settings_reader=DbRoleSettingsReader(
+                get_session_factory, RoleDefaults.from_settings(settings)
+            ),
+        )
         request.app.state.launcher = launcher
     return launcher
 

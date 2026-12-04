@@ -41,6 +41,12 @@ class FakeKiroCrew:
         self.failed_runs: set[str] = set()
         self.runs: dict[str, dict[str, Any]] = {}
         self.hang = False
+        self.models: list[dict[str, str]] = [
+            {"name": "auto", "description": ""},
+            {"name": "claude-sonnet-4", "description": "Balanced"},
+            {"name": "claude-opus-4", "description": "Strongest"},
+        ]
+        self.models_status = 200
         self.forced_result: str | None = None
         self.forced_outcome: str | None = None
         self.app = self._build()
@@ -145,12 +151,22 @@ class FakeKiroCrew:
         async def models(request: Request) -> JSONResponse:
             if not self._authorized(request):
                 return self._unauthorized()
-            return JSONResponse({"models": [{"id": "auto"}]})
+            if self.models_status != 200:
+                return JSONResponse(
+                    {"error": "harness signed out", "code": "harness_signed_out"},
+                    status_code=self.models_status,
+                )
+            return JSONResponse(self.models)
 
         @app.get("/api/agents/catalog")
         async def catalog(request: Request) -> JSONResponse:
             if not self._authorized(request):
                 return self._unauthorized()
-            return JSONResponse({"agents": []})
+            return JSONResponse(
+                {
+                    "bots": [{"name": f"{self.app_name}--master"}],
+                    "templates": [{"name": "ticket-analyst"}],
+                }
+            )
 
         return app

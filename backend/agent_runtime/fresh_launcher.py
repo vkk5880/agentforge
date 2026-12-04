@@ -20,6 +20,7 @@ from backend.agent_runtime.role_policy import (
     context_policy,
 )
 from backend.contracts import AgentExecutionResult, AgentTaskPacket, SpawnRunFlags
+from backend.settings_engine.provider import RoleBudgetExceededError, RoleSettingsReader
 
 _ROLE_PATTERN = re.compile(r"^[a-z][a-z0-9-]*$")
 
@@ -81,6 +82,7 @@ class FreshAgentLauncher:
         agents_dir: Path,
         firewall: ContextFirewall | None = None,
         validator: OutputValidator | None = None,
+        settings_reader: RoleSettingsReader | None = None,
     ) -> None:
         if hasattr(gateway, "spawn_continue"):
             raise SessionIsolationViolationError("gateway must not offer session continuation")
@@ -88,6 +90,7 @@ class FreshAgentLauncher:
         self._agents_dir = agents_dir
         self._firewall = firewall or ContextFirewall()
         self._validator = validator or OutputValidator()
+        self._settings = settings_reader
         self._retired: set[str] = set()
 
     @property
@@ -102,11 +105,21 @@ class FreshAgentLauncher:
     ) -> AgentExecutionResult:
         manifest = self.load_manifest(packet.agent_role)
         envelope = self._firewall.build_envelope(packet)
+        model: str | None = None
+        timeout_seconds: float | None = None
+        if self._settings is not None:
+            effective = await self._settings.effective(manifest.role)
+            spent = await self._settings.role_spend_usd(packet.mission_id, manifest.role)
+            if spent >= effective.budget_ceiling_usd:
+                raise RoleBudgetExceededError(manifest.role, spent, effective.budget_ceiling_usd)
+            model, timeout_seconds = effective.model, effective.timeout_seconds
         request = KiroSpawnRequest(
             role=manifest.role,
             packet_id=packet.packet_id,
             system_prompt=f"{manifest.system_instructions}\n\n{envelope.system_prompt}",
             task_payload_json=envelope.task_payload_json,
+            model=model,
+            timeout_seconds=timeout_seconds,
         )
         raw = await self._gateway.spawn_run(request)
         try:

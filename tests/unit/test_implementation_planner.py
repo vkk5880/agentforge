@@ -28,6 +28,7 @@ from tests.fixtures.m4_seed import (
     seed_research,
 )
 from tests.fixtures.scripted_launcher import ScriptedLauncher, mode_of
+from tests.fixtures.static_settings import StaticSettingsReader
 
 AGENTS = Path(__file__).resolve().parents[2] / "agents"
 
@@ -300,6 +301,23 @@ async def test_exhausted_retries_escalate_with_a_mandatory_issue(session: AsyncS
     assert len(escalations) == 1 and escalations[0].severity.value == "MANDATORY"
     assert (await session.scalars(select(ImplementationPlanRow))).one().status == "ESCALATED"
     assert launcher.packets_for("plan-challenge") == []
+
+
+async def test_saved_role_settings_set_the_retry_limit(session: AsyncSession) -> None:
+    failing = {
+        "passed": False,
+        "defects": [{"code": "WEAK_GATE", "group_slug": "payments", "detail": "gate unmeasurable"}],
+        "uncovered_domains": [],
+    }
+    handler = make_handler(
+        [plan_payload()], [failing], fixes=[{"sections": [section_payload("payments")]}]
+    )
+    launcher, lock = await setup(session, handler)
+    planner = ImplementationPlannerLoop(
+        session, launcher, settings_reader=StaticSettingsReader(max_retries=2)
+    )
+    plan = await planner.generate_verified_plan(MID, lock)
+    assert plan.status == "ESCALATED" and plan.attempt_count == 2
 
 
 async def test_max_retries_must_be_positive(session: AsyncSession) -> None:

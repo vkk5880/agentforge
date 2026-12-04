@@ -23,6 +23,9 @@ from backend.research_engine._common import (
     write_json,
 )
 from backend.research_engine.broad_researcher import BROAD_PREFIX, BroadResearchReport
+from backend.settings_engine.provider import RoleSettingsReader
+
+VERIFIER_ROLE = "research-verifier"
 
 VERIFIED_REPORT_PATH = f"{BROAD_PREFIX}/verified_report.json"
 REVIEW_SCHEMA = {
@@ -102,7 +105,9 @@ class ResearchVerifierService:
         session: AsyncSession,
         launcher: AgentLauncherProtocol,
         researcher: TargetedResearchRunner,
+        settings_reader: RoleSettingsReader | None = None,
     ) -> None:
+        self._settings = settings_reader
         self._session = session
         self._launcher = launcher
         self._researcher = researcher
@@ -144,8 +149,12 @@ class ResearchVerifierService:
         mission_id: str,
         charter: MissionCharter,
         report_hub_path: str,
-        max_rounds: int = 2,
+        max_rounds: int | None = None,
     ) -> ResearchVerificationResult:
+        if max_rounds is None:
+            max_rounds = 2
+            if self._settings is not None:
+                max_rounds = (await self._settings.effective(VERIFIER_ROLE)).max_challenge_rounds
         if max_rounds < 1:
             raise ValueError("max_rounds must be at least 1")
         rounds_used = 0
